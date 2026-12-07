@@ -13,6 +13,7 @@ Zrobione:
 - `src/analysis/survival.py` — Kaplan–Meier S(1/3/5) parametryzowany (`pkd_codes`, `date_range`, `group_col`).
 - `src/analysis/run_stage1.py` — cały etap jednym poleceniem, wyniki do Parquet + widoki DuckDB, wykresy.
 - Testy na danych syntetycznych (`tests/`), 7/7 przechodzi.
+- Repo na GitHubie: https://github.com/PiterPe40/Szczecin-business-analysis (gałąź `main`).
 
 Blokery:
 - **Token CEIDG** — wymaga rejestracji przez Piotra na dane.biznes.gov.pl (Profil Zaufany).
