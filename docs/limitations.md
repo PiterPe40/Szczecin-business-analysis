@@ -18,12 +18,20 @@ Lista rzeczy, których nie wiemy albo które mogą zniekształcać wnioski. Mate
 6. **Left truncation przed 2012.** Firmy zamknięte przed uruchomieniem CEIDG (07.2011) nie
    występują w rejestrze — stąd okno analizy od 2012 r.
 7. **PKD główne deklaruje przedsiębiorca** i rzadko je aktualizuje; faktyczna działalność może się różnić.
-8. **PKD 2007 vs PKD 2025.** Nowe wpisy (od 2025) mają PKD 2025, starsze PKD 2007 — patrz `pkd_mapping.md`.
+8. **PKD 2007 vs PKD 2025.** 44% żyjących firm ma już PKD 2025, wykreślone prawie wyłącznie PKD 2007.
+   Ujednolicamy do PKD 2025 oficjalnym kluczem GUS 1:1 — przy podziałach 1:n to przybliżenie
+   (np. e-commerce 47.91.Z trafia do 47.71.Z „odzież”). Szczegóły: `pkd_mapping.md`.
 9. **Brak przychodów, zatrudnienia, rentowności JDG** — CEIDG ich nie zawiera.
 10. **Brak czynszów najmu** — w żadnym z publicznych źródeł (do uzupełnienia w etapie 3).
+11. **Dwa źródła, dwa momenty.** Firmy żyjące pochodzą z raportu wygenerowanego dzień przed pobraniem
+    z API; firmy zamknięte w tym oknie są deduplikowane, ale moment snapshotu jest przybliżony do ±1 dnia.
+12. **Definicja „Szczecina” różni się między źródłami.** Raport filtrujemy po `Gmina`, API po `miasto`
+    + TERC. W API `miasto=Szczecin` daje 90 610 wpisów, `gmina=Szczecin` 88 907.
+13. **~2,5% żyjących firm nie ma PKD głównego** (1 025 z 41 460) — wypadają z analiz branżowych,
+    zostają w ogólnej przeżywalności.
 
-## Do zweryfikowania po pierwszym pobraniu
+## Do zweryfikowania po pełnym pobraniu
 
-- Udział wpisów z `rokPkd = 2025` i czy dotyczy też starszych firm (aktualizacja PKD).
 - Ile rekordów ma `dataWykreslenia` bez `dataZakonczenia` i odwrotnie.
-- Ile rekordów odrzuca filtr TERC.
+- Ile rekordów API odrzuca filtr TERC.
+- Czy rozkład `rokPkd` wśród wykreślonych potwierdza, że to prawie wyłącznie PKD 2007.

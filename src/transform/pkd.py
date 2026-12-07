@@ -1,13 +1,17 @@
-"""PKD helpers: normalisation and division → section mapping.
+"""PKD helpers: normalisation, division → section mapping, unification to PKD 2025.
 
-PKD 2007 (NACE Rev. 2) is fully mapped here. PKD 2025 (NACE Rev. 2.1) renames/splits several
-sections (e.g. J split into J+K, letters shift from K onwards), so sections for PKD 2025 codes are
-NOT derived from the PKD 2007 table — they wait for the official GUS correspondence key.
-See docs/pkd_mapping.md.
+Analyses use PKD 2025 (NACE Rev. 2.1) as the common classification: PKD 2007 codes are mapped with
+the official GUS interpretive 1:1 key (src/transform/pkd_key.py, docs/pkd_mapping.md) — the same key
+GUS uses to reclassify businesses automatically from 2027-01-01.
+
+PKD 2025 sections differ from PKD 2007: J was split into J (58–60) + K (61–63), letters shift by one
+from K onwards (K→L, L→M, …, U→V), and division 45 no longer exists (vehicle trade moved to 46/47,
+repair to 95). Source: GUS, "Polska Klasyfikacja Działalności PKD 2025" (KlasyfikacjaPKD2025.pdf).
 """
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 # PKD 2007 sections by 2-digit division.
 _PKD2007_SECTIONS: list[tuple[str, int, int]] = [
@@ -79,10 +83,10 @@ _CODE_RE = re.compile(r"^(\d{2})\.?(\d)?(\d)?\.?([A-Z])?$")
 
 def normalize_code(code: str | None) -> str | None:
     """'56.10.A' / '5610A' / '56.10 A' → '5610A'. Returns None for empty input."""
-    if not code:
+    if code is None or (isinstance(code, float) and code != code):  # None / NaN
         return None
     cleaned = re.sub(r"[\s.]", "", str(code).upper())
-    return cleaned or None
+    return cleaned if cleaned and cleaned != "NAN" else None
 
 
 def division(code: str | None) -> str | None:
@@ -99,4 +103,83 @@ def section_pkd2007(code: str | None) -> str | None:
     for letter, lo, hi in _PKD2007_SECTIONS:
         if lo <= d <= hi:
             return letter
+    return None
+
+
+# --------------------------------------------------------------------------- PKD 2025
+_PKD2025_SECTIONS: list[tuple[str, int, int]] = [
+    ("A", 1, 3), ("B", 5, 9), ("C", 10, 33), ("D", 35, 35), ("E", 36, 39), ("F", 41, 43),
+    ("G", 46, 47), ("H", 49, 53), ("I", 55, 56), ("J", 58, 60), ("K", 61, 63), ("L", 64, 66),
+    ("M", 68, 68), ("N", 69, 75), ("O", 77, 82), ("P", 84, 84), ("Q", 85, 85), ("R", 86, 88),
+    ("S", 90, 93), ("T", 94, 96), ("U", 97, 98), ("V", 99, 99),
+]
+
+PKD2025_SECTION_NAMES_EN = {
+    "A": "Agriculture, forestry & fishing",
+    "B": "Mining",
+    "C": "Manufacturing",
+    "D": "Energy supply",
+    "E": "Water & waste",
+    "F": "Construction",
+    "G": "Wholesale & retail trade",
+    "H": "Transport & storage",
+    "I": "Accommodation & food",
+    "J": "Publishing, broadcasting & media",
+    "K": "Telecoms, IT & information services",
+    "L": "Finance & insurance",
+    "M": "Real estate",
+    "N": "Professional & technical",
+    "O": "Administrative & support",
+    "P": "Public administration",
+    "Q": "Education",
+    "R": "Health & social work",
+    "S": "Arts, sports & recreation",
+    "T": "Other services (incl. repair)",
+    "U": "Households as employers",
+    "V": "Extraterritorial orgs",
+}
+
+# Division labels that differ from PKD 2007; others reuse PKD2007_DIVISION_NAMES_EN.
+_PKD2025_DIVISION_OVERRIDES_EN = {
+    "46": "Wholesale trade (incl. vehicles)",
+    "47": "Retail trade (incl. vehicles)",
+    "59": "Film, video & music",
+    "60": "Broadcasting & news agencies",
+    "62": "IT services & programming",
+    "63": "Computing infra & info services",
+    "95": "Repair (computers, household goods, vehicles)",
+}
+PKD2025_DIVISION_NAMES_EN = {
+    **{k: v for k, v in PKD2007_DIVISION_NAMES_EN.items() if k != "45"},
+    **_PKD2025_DIVISION_OVERRIDES_EN,
+}
+
+
+def section_pkd2025(code: str | None) -> str | None:
+    div = division(code)
+    if div is None:
+        return None
+    d = int(div)
+    for letter, lo, hi in _PKD2025_SECTIONS:
+        if lo <= d <= hi:
+            return letter
+    return None
+
+
+@lru_cache(maxsize=1)
+def _key_2007_to_2025() -> dict[str, str]:
+    from src.transform.pkd_key import primary_map
+
+    return primary_map()
+
+
+def to_pkd2025(code: str | None, pkd_year: str | None) -> str | None:
+    """Unify a subclass code to PKD 2025 (PKD 2007 via the official GUS interpretive 1:1 key)."""
+    code = normalize_code(code)
+    if code is None:
+        return None
+    if str(pkd_year) == "2025":
+        return code
+    if str(pkd_year) == "2007":
+        return _key_2007_to_2025().get(code)
     return None

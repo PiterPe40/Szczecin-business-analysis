@@ -85,6 +85,23 @@ class PoliteClient:
             return payload["body"]
 
         url = f"{self.base_url}/{path.lstrip('/')}"
+        resp = self._request(url, flat, label=path)
+        body = None if resp.status_code == 204 else resp.json()
+        if cache_path is not None:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(
+                json.dumps({"path": path, "params": flat, "status": resp.status_code, "body": body}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        return body
+
+    def get_bytes(self, url: str) -> bytes:
+        """GET an absolute URL (e.g. a report download link) and return the raw body."""
+        return self._request(url, [], label=url).content
+
+    def _request(self, url: str, flat: list[tuple[str, str]], label: str) -> requests.Response:
+        """Throttled GET with retry/backoff. Returns a 2xx response or raises."""
+        path = label
         for attempt in range(self.max_retries + 1):
             if self.request_budget is not None and self.requests_made >= self.request_budget:
                 raise BudgetExhausted(f"request budget of {self.request_budget} used up")
@@ -105,20 +122,11 @@ class PoliteClient:
                 time.sleep(delay)
                 continue
 
-            if resp.status_code == 204:
-                body = None
-            elif resp.ok:
-                body = resp.json()
-            else:
-                # 400/401/403/404: not retryable — surface the server message.
-                raise requests.HTTPError(f"HTTP {resp.status_code} for {resp.url}: {resp.text[:500]}", response=resp)
-
-            if cache_path is not None:
-                cache_path.parent.mkdir(parents=True, exist_ok=True)
-                cache_path.write_text(
-                    json.dumps({"path": path, "params": flat, "status": resp.status_code, "body": body}, ensure_ascii=False),
-                    encoding="utf-8",
-                )
-            return body
+            if not resp.ok:
+                # 400/401/403/404: not retryable — surface the server message (decoded as UTF-8).
+                content = getattr(resp, "content", None)
+                msg = content.decode("utf-8", "replace")[:500] if isinstance(content, bytes) else resp.text[:500]
+                raise requests.HTTPError(f"HTTP {resp.status_code} for {path}: {msg}", response=resp)
+            return resp
 
         raise RuntimeError(f"giving up on {path} after {self.max_retries + 1} attempts")

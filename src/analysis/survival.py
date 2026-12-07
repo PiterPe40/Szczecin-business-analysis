@@ -26,8 +26,8 @@ EXCLUDED_STATUSES = {"OCZEKUJE_NA_ROZPOCZECIE_DZIALANOSCI"}
 class SurvivalParams:
     date_range: tuple[str, str] = ("2012-01-01", "2025-12-31")  # start-date window (see methodology: left truncation)
     horizons: tuple[int, ...] = (1, 3, 5)  # years
-    group_col: str = "pkd_division"
-    pkd_codes: Sequence[str] | None = None  # filter on pkd_main prefix, e.g. ["56", "9602"]
+    group_col: str = "pkd2025_division"
+    pkd_codes: Sequence[str] | None = None  # PKD 2025 prefixes on pkd2025_main, e.g. ["56", "9621"]
     area_only: bool = True  # keep only records whose TERC matches the study area
     suspension_as_exit: bool = False  # sensitivity: treat a current suspension as the end of the business
     min_n: int = 100  # groups smaller than this are reported but flagged as unreliable
@@ -37,15 +37,15 @@ def prepare_durations(df: pd.DataFrame, snapshot_date: str | pd.Timestamp, p: Su
     """Add `duration_years` and `event` columns; drop records that cannot enter the analysis."""
     snap = pd.Timestamp(snapshot_date)
     d = df.copy()
-    if p.area_only and "in_area_terc" in d:
-        d = d[d["in_area_terc"]]
+    if p.area_only and "in_area" in d:
+        d = d[d["in_area"].astype(bool)]
     d = d[~d["status"].isin(EXCLUDED_STATUSES)]
     d = d[d["start_date"].notna()]
     lo, hi = (pd.Timestamp(x) for x in p.date_range)
     d = d[(d["start_date"] >= lo) & (d["start_date"] <= min(hi, snap))]
     if p.pkd_codes:
         prefixes = tuple(str(c).replace(".", "") for c in p.pkd_codes)
-        d = d[d["pkd_main"].fillna("").str.startswith(prefixes)]
+        d = d[d["pkd2025_main"].fillna("").str.startswith(prefixes)]
 
     end = d["end_date"]
     if p.suspension_as_exit and "suspension_date" in d:

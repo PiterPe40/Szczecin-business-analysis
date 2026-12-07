@@ -1,24 +1,26 @@
-"""CEIDG Hurtownia Danych API v3 ingest.
+"""CEIDG Hurtownia Danych API v3 ingest — hybrid: daily CSV reports + API for closed businesses.
 
-API facts (verified against the official integrator docs v1.4, 27.11.2025 and the OpenAPI
-spec, both in docs/reference/ and summarised in docs/data_sources.md):
+Verified against the official integrator docs v1.4 and live probes on 2026-12-07
+(details in docs/data_sources.md):
 
 * base URL  https://dane.biznes.gov.pl/api/ceidg/v3, auth: ``Authorization: Bearer <JWT>``
 * limit     1000 requests / 60 minutes (HTTP 429 when exceeded)
-* /firmy    list search; filters gmina[], miasto[], pkd[], status[], dataod/datado
-            (= business START date range), page, limit. Returns id, address (incl. terc),
-            status, dataRozpoczecia — but NO PKD and NO end dates.
-* /firma    details; ``ids`` may be repeated to fetch several records in one call.
-            Returns pkd[], pkdGlowny, rokPkd, dataZakonczenia, dataWykreslenia, ...
+* /firmy    list; filters miasto[], gmina[], pkd[], status[], dataod/datado (= START date),
+            page (0-based), limit (max 25). No PKD, no end dates in the response.
+* /firma    details; ``ids`` repeated, max 5 per call. Has PKD and end/suspension dates.
+* /raporty  daily CSV/XML reports per voivodeship. "Zarejestrowane działalności – województwo X"
+            is a full snapshot of LIVING businesses (active, suspended, civil-partnership-only)
+            with PKD and dates — but no deregistered businesses.
 
-Pipeline (resumable, idempotent, one snapshot folder per download date):
+So the pipeline is:
 
-  1. ``list``    — page /firmy for the gmina in start-date windows → list.jsonl
-  2. ``details`` — batch /firma?ids=... for every listed id     → details.jsonl
-  3. ``reports`` — list the ready-made CSV reports (/raporty)    → reports.json
+  1. ``reports`` — latest "Zarejestrowane działalności" CSV per voivodeship   → reports/*.zip
+  2. ``list``    — /firmy for status=WYKRESLONY in yearly start-date windows → list.jsonl
+  3. ``details`` — /firma?ids=… (5 per call) for every listed id             → details.jsonl
 
 Raw files land in data/raw/ceidg_<area>_<snapshot>/ and are never modified afterwards
-(details.jsonl is only appended to while the snapshot is being built).
+(jsonl files are only appended to while the snapshot is being built). Resumable: re-run the
+same command after an interruption or when the --budget is used up.
 
 Usage:
     python -m src.ingest.ceidg all --snapshot 2026-12-07
@@ -30,6 +32,8 @@ import argparse
 import calendar
 import json
 import logging
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -48,6 +52,9 @@ ALL_STATUSES = [
     "OCZEKUJE_NA_ROZPOCZECIE_DZIALANOSCI",
     "WYLACZNIE_W_FORMIE_SPOLKI",
 ]
+LIST_PARAMS = ("gmina", "miasto", "status", "pkd")  # params that are lists in the API
+MAX_PAGE_LIMIT = 25
+MAX_DETAILS_BATCH = 5
 
 
 @dataclass
@@ -55,14 +62,17 @@ class IngestParams:
     """Parameters of one CEIDG pull. Change these to re-run for another area (phase 2 ready)."""
 
     snapshot: str = field(default_factory=lambda: date.today().isoformat())
-    gmina: list[str] = field(default_factory=lambda: [config.SZCZECIN_GMINA])
     area_slug: str = "szczecin"
+    miasto: list[str] | None = field(default_factory=lambda: [config.SZCZECIN_GMINA])
+    gmina: list[str] | None = None
+    statuses: list[str] = field(default_factory=lambda: ["WYKRESLONY"])  # living firms come from reports
     pkd: list[str] | None = None  # e.g. ["5610A", "9602Z"]; None = all industries
-    start_year: int = 1980
+    start_year: int = 2012  # see docs/methodology_stage1.md (left truncation before CEIDG launch)
     end_year: int = field(default_factory=lambda: date.today().year)
-    page_limit: int = 50  # records per /firmy page (doc examples use 25–50)
-    details_batch: int = 25  # ids per /firma call
+    page_limit: int = MAX_PAGE_LIMIT
+    details_batch: int = MAX_DETAILS_BATCH
     split_threshold: int = 10_000  # split a yearly window into months above this count
+    voivodeships: list[str] = field(default_factory=lambda: ["zachodniopomorskie", "wielkopolskie", "pomorskie"])
 
     @property
     def snapshot_dir(self) -> Path:
@@ -93,7 +103,7 @@ def load_state(params: IngestParams) -> dict:
     path = _state_path(params)
     if path.exists():
         return json.loads(path.read_text(encoding="utf-8"))
-    return {"windows_done": {}, "details_missing": []}
+    return {"windows_done": {}, "details_missing": [], "reports": {}}
 
 
 def save_state(params: IngestParams, state: dict) -> None:
@@ -102,15 +112,56 @@ def save_state(params: IngestParams, state: dict) -> None:
     path.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+# --------------------------------------------------------------------------- reports step
+def _ascii(s: str) -> str:
+    # 'ł' has no Unicode decomposition, so map it explicitly before stripping accents.
+    s = s.replace("ł", "l").replace("Ł", "L")
+    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+
+
+def run_reports(client: PoliteClient, params: IngestParams) -> None:
+    """Download the newest 'Zarejestrowane działalności' CSV report for each voivodeship."""
+    state = load_state(params)
+    resp = client.get_json("raporty", use_cache=False) or {}
+    reports = resp.get("raporty", [])
+    out_dir = params.snapshot_dir / "reports"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "raporty_index.json").write_text(json.dumps(resp, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    for woj in params.voivodeships:
+        if woj in state.get("reports", {}):
+            continue
+        candidates = [
+            r for r in reports
+            if _ascii(r.get("nazwa", "")).startswith("zarejestrowane dzialalnosci")
+            and _ascii(r.get("nazwa", "")).endswith(_ascii(woj))
+            and r.get("format") == ".csv"
+        ]
+        if not candidates:
+            log.warning("no CSV report found for %s", woj)
+            continue
+        created = lambda r: r.get("dataUtworzenia") or r.get("data-utworzenia") or ""  # noqa: E731
+        latest = max(candidates, key=created)
+        stamp = re.sub(r"[^0-9]", "", created(latest))[:8]
+        target = out_dir / f"zarejestrowane_{_ascii(woj)}_{stamp}.zip"
+        target.write_bytes(client.get_bytes(latest["raport"]))
+        state.setdefault("reports", {})[woj] = {"file": target.name, "created": created(latest), "name": latest.get("nazwa")}
+        save_state(params, state)
+        log.info("report %s → %s (%.1f MB)", woj, target.name, target.stat().st_size / 1e6)
+
+
 # --------------------------------------------------------------------------- list step
 def _window_params(params: IngestParams, start: date, end: date) -> dict:
     query: dict = {
-        "gmina": params.gmina,
-        "status": ALL_STATUSES,
+        "status": params.statuses,
         "dataod": start.isoformat(),
         "datado": end.isoformat(),
         "limit": params.page_limit,
     }
+    if params.miasto:
+        query["miasto"] = params.miasto
+    if params.gmina:
+        query["gmina"] = params.gmina
     if params.pkd:
         query["pkd"] = params.pkd
     return query
@@ -140,7 +191,7 @@ def iter_firmy_pages(client: PoliteClient, query: dict) -> Iterator[dict]:
         nxt_params: dict = {}
         for k, v in parse_qsl(urlparse(nxt).query):
             nxt_params.setdefault(k, []).append(v)
-        current = {k: (v if len(v) > 1 or k in ("gmina", "status", "pkd", "miasto") else v[0]) for k, v in nxt_params.items()}
+        current = {k: (v if k in LIST_PARAMS else v[0]) for k, v in nxt_params.items()}
 
 
 def _month_windows(year: int) -> list[tuple[date, date]]:
@@ -163,9 +214,9 @@ def run_list(client: PoliteClient, params: IngestParams) -> None:
         for year in range(params.start_year, params.end_year + 1):
             if str(year) in state["windows_done"]:
                 continue
-            # Probe the yearly window with limit=1 to read `count` cheaply.
-            probe = client.get_json("firmy", {**_window_params(params, date(year, 1, 1), date(year, 12, 31)), "limit": 1})
-            count = int(probe.get("count") or 0) if probe else 0
+            # First page of the yearly window doubles as the count probe (cached, so not re-fetched).
+            first = client.get_json("firmy", _window_params(params, date(year, 1, 1), date(year, 12, 31)))
+            count = int(first.get("count") or 0) if first else 0
             if count == 0:
                 n = 0
             elif count > params.split_threshold:
@@ -199,9 +250,10 @@ def run_details(client: PoliteClient, params: IngestParams) -> None:
     todo = [i for i in listed if i.upper() not in done and i.upper() not in missing]
     log.info("details: %s listed, %s done, %s to fetch", len(listed), len(done), len(todo))
 
+    batch_size = min(params.details_batch, MAX_DETAILS_BATCH)
     with open(params.snapshot_dir / "details.jsonl", "a", encoding="utf-8") as out:
-        for start in range(0, len(todo), params.details_batch):
-            batch = todo[start : start + params.details_batch]
+        for n_batch, start in enumerate(range(0, len(todo), batch_size)):
+            batch = todo[start : start + batch_size]
             resp = client.get_json("firma", {"ids": batch}, use_cache=False)
             got = (resp or {}).get("firma") or []
             for firm in got:
@@ -212,44 +264,37 @@ def run_details(client: PoliteClient, params: IngestParams) -> None:
             if lost:
                 state.setdefault("details_missing", []).extend(lost)
                 save_state(params, state)
-            if (start // params.details_batch) % 20 == 0:
+            if n_batch % 100 == 0:
                 log.info("details: %s/%s (requests: %s)", start + len(batch), len(todo), client.requests_made)
-
-
-# --------------------------------------------------------------------------- reports step
-def run_reports(client: PoliteClient, params: IngestParams) -> None:
-    resp = client.get_json("raporty")
-    params.snapshot_dir.mkdir(parents=True, exist_ok=True)
-    (params.snapshot_dir / "reports.json").write_text(json.dumps(resp, ensure_ascii=False, indent=2), encoding="utf-8")
-    for r in (resp or {}).get("raporty", []):
-        log.info("report: %s (%s)", r.get("nazwa"), r.get("format"))
 
 
 # --------------------------------------------------------------------------- CLI
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["list", "details", "reports", "all"])
+    ap.add_argument("step", choices=["reports", "list", "details", "all"])
     ap.add_argument("--snapshot", default=date.today().isoformat(), help="snapshot date (folder name), default today")
-    ap.add_argument("--gmina", nargs="+", default=[config.SZCZECIN_GMINA])
     ap.add_argument("--area-slug", default="szczecin")
+    ap.add_argument("--miasto", nargs="*", default=[config.SZCZECIN_GMINA])
+    ap.add_argument("--gmina", nargs="*", default=None)
+    ap.add_argument("--status", nargs="+", default=["WYKRESLONY"], choices=ALL_STATUSES)
     ap.add_argument("--pkd", nargs="*", default=None)
-    ap.add_argument("--start-year", type=int, default=1980)
+    ap.add_argument("--start-year", type=int, default=2012)
     ap.add_argument("--end-year", type=int, default=date.today().year)
-    ap.add_argument("--page-limit", type=int, default=50)
-    ap.add_argument("--details-batch", type=int, default=25)
+    ap.add_argument("--voivodeships", nargs="*", default=["zachodniopomorskie", "wielkopolskie", "pomorskie"])
     ap.add_argument("--budget", type=int, default=None, help="max HTTP requests in this run (resume later)")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     params = IngestParams(
         snapshot=args.snapshot,
-        gmina=args.gmina,
         area_slug=args.area_slug,
+        miasto=args.miasto or None,
+        gmina=args.gmina or None,
+        statuses=args.status,
         pkd=args.pkd,
         start_year=args.start_year,
         end_year=args.end_year,
-        page_limit=args.page_limit,
-        details_batch=args.details_batch,
+        voivodeships=args.voivodeships,
     )
     client = make_client(params, args.budget)
     try:

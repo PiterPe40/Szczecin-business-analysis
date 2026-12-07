@@ -2,64 +2,80 @@
 
 ## CEIDG — Hurtownia Danych, API v3
 
-Zweryfikowane 2026-12-07 na podstawie oficjalnej *Dokumentacji dla integratorów API v3 Hurtowni
-danych CEIDG i Biznes.gov.pl* v1.4 (27.11.2025) oraz specyfikacji OpenAPI
-(`docs/reference/ceidg_api_v3_openapi.json`). Źródło dokumentacji:
-<https://akademia.biznes.gov.pl/hurtownia-danych-instrukcje-i-dokumentacja/>
-(archiwum `Dokumentacja_dla_integratorow_API_HD_v3.7z`).
+Źródło dokumentacji: *Dokumentacja dla integratorów API v3 Hurtowni danych CEIDG i Biznes.gov.pl*
+v1.4 (27.11.2025) + specyfikacja OpenAPI (`docs/reference/ceidg_api_v3_openapi.json`), pobrane z
+<https://akademia.biznes.gov.pl/hurtownia-danych-instrukcje-i-dokumentacja/>.
+Zachowanie API **zweryfikowane próbnymi zapytaniami 2026-12-07** (✅ = sprawdzone na żywo).
 
 | Element | Wartość |
 |---|---|
 | Produkcja | `https://dane.biznes.gov.pl/api/ceidg/v3` |
-| Test | `https://test-dane.biznes.gov.pl/api/ceidg/v3` |
-| Autoryzacja | `Authorization: Bearer <JWT>` |
-| Limit | **1000 zapytań / 60 min** (HTTP 429 po przekroczeniu) |
-| Wielkość liter | ma znaczenie w nazwach i wartościach parametrów (`gmina=Szczecin`) |
-| Token | po rejestracji na dane.biznes.gov.pl (konto Biznes.gov.pl / Profil Zaufany), przychodzi mailem |
+| Autoryzacja | `Authorization: Bearer <JWT>` ✅ |
+| Limit | 1000 zapytań / 60 min (HTTP 429). Kod trzyma 900/h. |
+| Wielkość liter | ma znaczenie w nazwach i wartościach parametrów (`miasto=Szczecin`) |
+| Token | rejestracja na dane.biznes.gov.pl (Profil Zaufany), przychodzi mailem. Zawiera dane osobowe (PESEL) — tylko w `.env`. |
 
-### Endpointy używane w etapie 1
+### `GET /firmy` — lista
 
-**`GET /firmy`** — wyszukiwanie listy. Parametry (listowe powtarzamy: `status=A&status=B`):
-`nip, regon, nip_sc, regon_sc, imie, nazwisko, nazwa, ulica, budynek, lokal, miasto, wojewodztwo,
-powiat, gmina, kod, pkd, status, dataod, datado, page, limit`.
+- Parametry listowe powtarzane: `status=A&status=B`. Filtry: `miasto, gmina, powiat, wojewodztwo, kod, ulica, pkd, status, nip, regon, nazwa, …`
+- `dataod`/`datado` = zakres **daty rozpoczęcia** działalności.
+- `limit` **maks. 25** ✅ (większy → `400 NIEPOPRAWNY_ROZMIAR_STRONY`).
+- `page` **liczone od 0** ✅; `links.next/last` podają kolejne strony.
+- Odpowiedź: `id, nazwa, adresDzialalnosci{…, terc, simc, ulic}, wlasciciel, dataRozpoczecia, status, link` + `count`. **Brak PKD i dat zakończenia.**
 
-- `dataod`/`datado` filtrują po **dacie rozpoczęcia działalności**.
-- `status`: `AKTYWNY, WYKRESLONY, ZAWIESZONY, OCZEKUJE_NA_ROZPOCZECIE_DZIALANOSCI, WYLACZNIE_W_FORMIE_SPOLKI`.
-- Odpowiedź: `firmy[]` z polami `id, nazwa, adresDzialalnosci{…, terc, simc, ulic}, wlasciciel, dataRozpoczecia, status, link`,
-  oraz `count` i `links{next, prev, self, first, last}`.
-- **Lista nie zawiera PKD ani dat zakończenia** → potrzebny drugi krok.
+Liczby dla Szczecina (2026-12-07) ✅:
 
-**`GET /firma?ids=…&ids=…`** (lub `/firma/{id}`) — szczegóły. Kluczowe pola:
-`rokPkd, pkdGlowny{kod,nazwa}, pkd[], dataRozpoczecia, dataZawieszenia, dataWznowienia,
-dataZakonczenia, dataWykreslenia, status, numerStatusu, spolki[], adresyDzialalnosciDodatkowe[]`.
+| filtr | rekordy |
+|---|---|
+| `gmina=Szczecin`, wszystkie statusy | 88 907 |
+| `miasto=Szczecin`, wszystkie statusy | 90 610 |
+| w tym (gmina) AKTYWNY / WYKRESLONY / ZAWIESZONY / WYŁĄCZNIE_W_FORMIE_SPÓŁKI / OCZEKUJE | 31 019 / 47 387 / 9 181 / 1 286 / 34 |
 
-**`GET /raporty`**, **`GET /raport/{id}`** — gotowe raporty CSV (ZIP), np. „Zarejestrowane
-działalności – województwo …”. Do sprawdzenia po uzyskaniu tokena, czy nie dają szybszej ścieżki
-do agregatów.
+### `GET /firma?ids=…` — szczegóły
 
-**`GET /zmiana?dataod&datado`** — identyfikatory wpisów zmienionych w okresie (rekomendowany zakres
-≤ 5 dni). Podstawa przyszłego feedu zdarzeń i przyrostowych snapshotów.
+- **Maks. 5 `ids` na wywołanie** ✅ (6+ → `400 NIEPOPRAWNA_ILOSC_IDENTYFIKATOROW`).
+- Pola: `rokPkd, pkdGlowny{kod,nazwa}, pkd[], dataZakonczenia, dataWykreslenia, dataZawieszenia, dataWznowienia, status, …`
+- U wykreślonych zwykle `dataZakonczenia` < `dataWykreslenia` (wykreślenie bywa dni–lata później) → jako koniec firmy bierzemy `dataZakonczenia`.
 
-### Nie zweryfikowane (sprawdzić przy pierwszym uruchomieniu)
+### `GET /raporty`, `GET /raport/{id}` — gotowe raporty ✅
 
-- Maksymalny `limit` strony i czy `page` liczy się od 0 czy od 1 (przykład w dokumentacji
-  pokazuje `page=0` w linkach, a w tabeli `page=1`). Kod podąża za `links.next`, więc działa w obu wariantach.
-- Ile `ids` przyjmuje jedno wywołanie `/firma` (domyślnie 25, parametr `--details-batch`).
-- Czy `gmina=Szczecin` zwraca też wpisy z innych gmin o tej nazwie — dlatego dodatkowy filtr po `terc`.
+Codzienne raporty CSV/XML (ZIP) per województwo: „Zarejestrowane działalności – województwo X”
+i „Złożone wnioski – …”. **„Zarejestrowane działalności” = pełny zrzut firm ŻYJĄCYCH**
+(Aktywny / Zawieszony / Wyłącznie w formie spółki cywilnej) z PKD, `RokPKD`, datami
+rozpoczęcia/zawieszenia/wznowienia i adresem. Nie zawiera firm wykreślonych ani TERC.
 
-### Budżet zapytań (szacunek)
+Kolumny: `Lp.;Nip;Regon;NazwaPodmiotu;Nazwisko;Imie;Telefon;Email;AdresWWW;KodPocztowy;Powiat;Gmina;Miejscowosc;Ulica;NrBudynku;NrLokalu;GlownyKodPkd;PozostaleKodyPkd;RokPKD;StatusDzialalnosci;DataRozpoczeciaDzialalnosci;DataZakonczeniaDzialalnosci;DataZawieszeniaDzialalnosci;DataWznowieniaDzialalnosci`
+(`PozostaleKodyPkd` rozdzielone `$##$`). Zachodniopomorskie: 137 863 wiersze, w tym Szczecin 41 460.
 
-Przy ~N rekordów w Szczecinie: lista ≈ N/50 zapytań, szczegóły ≈ N/25 zapytań.
-Dla N = 150 000: ~9 000 zapytań ≈ **10 h** przy 900/h. Pobieranie jest wznawialne
-(`--budget`, `state.json`, cache HTTP), więc można je rozłożyć na kilka uruchomień.
+### `GET /zmiana?dataod&datado`
+
+Identyfikatory wpisów zmienionych w okresie (rekomendowany zakres ≤ 5 dni) — podstawa przyszłych
+przyrostowych snapshotów i feedu zdarzeń.
+
+### Strategia pobierania (hybrydowa)
+
+| co | skąd | koszt |
+|---|---|---|
+| firmy żyjące (wszystkie lata startu) | raport CSV województwa | 1 zapytanie |
+| firmy wykreślone, start ≥ 2012 | `/firmy?status=WYKRESLONY&miasto=Szczecin` w oknach rocznych + `/firma` po 5 | ~1,1 tys. + ~5,5 tys. zapytań ≈ 7–8 h |
+
+Pobierane od razu także raporty wielkopolskie i pomorskie (Poznań, Gdańsk — etap 2).
 
 ### Gdzie lądują dane
 
 `data/raw/ceidg_szczecin_<YYYY-MM-DD>/`
-- `http_cache/` — surowe odpowiedzi `/firmy` (JSON, klucz = hash zapytania)
-- `list.jsonl` — rekordy z listy (mogą mieć duplikaty po wznowieniu — deduplikacja w transformacji)
-- `details.jsonl` — rekordy szczegółowe
-- `state.json` — postęp (zamknięte okna lat, brakujące id)
-- `reports.json` — lista gotowych raportów
+- `reports/zarejestrowane_<woj>_<YYYYMMDD>.zip` + `raporty_index.json`
+- `http_cache/` — surowe odpowiedzi `/firmy`
+- `list.jsonl`, `details.jsonl` — firmy wykreślone (lista / szczegóły)
+- `state.json` — postęp (zamknięte lata, brakujące id)
 
-`data/` jest w `.gitignore` — dane zawierają dane osobowe przedsiębiorców.
+Log pobierania: `data/logs/`. Cały `data/` jest w `.gitignore` (dane osobowe przedsiębiorców).
+
+## GUS — klasyfikacja PKD
+
+| plik | źródło | użycie |
+|---|---|---|
+| `klucze_powiazan_pkd_2007_pkd_2025.pdf` | <https://bip.stat.gov.pl/dzialalnosc-statystyki-publicznej/rejestr-regon/pkd-2025/> | klucz PKD 2007 → 2025 (parser: `src/transform/pkd_key.py`, wynik: `docs/reference/pkd_2007_to_2025_key.csv`) |
+| `KlasyfikacjaPKD2025.pdf` | <https://klasyfikacje.stat.gov.pl/static/pkd_25/pdf/KlasyfikacjaPKD2025.pdf> | przypisanie działów do sekcji PKD 2025 |
+
+Kopie w `data/raw/gus_pkd_keys_2026-12-07/`.

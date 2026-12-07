@@ -15,30 +15,31 @@ import pandas as pd
 from src import config
 from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durations, survival_table
 from src.transform import ceidg_clean
-from src.transform.pkd import PKD2007_DIVISION_NAMES_EN, PKD2007_SECTION_NAMES_EN
+from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
 from src.viz.survival_charts import survival_bar_chart
 
 log = logging.getLogger("stage1")
 
 
 def division_labels(df: pd.DataFrame) -> dict:
-    """English chart label per division, e.g. '56 Food & beverage service' (PKD 2007 names)."""
-    divisions = df["pkd_division"].dropna().unique()
-    return {d: f"{d} {PKD2007_DIVISION_NAMES_EN.get(d, '')}".strip() for d in divisions}
+    """English chart label per PKD 2025 division, e.g. '56 Food & beverage service'."""
+    divisions = df["pkd2025_division"].dropna().unique()
+    return {d: f"{d} {PKD2025_DIVISION_NAMES_EN.get(d, '')}".strip() for d in divisions}
 
 
 def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None:
-    interim = config.INTERIM_DIR / f"ceidg_firms_{area_slug}_{snapshot}.parquet"
-    if not interim.exists():
-        ceidg_clean.run(snapshot, area_slug)
+    interim = ceidg_clean.run(snapshot, area_slug)  # cheap; always rebuild so outputs match raw data
     firms = pd.read_parquet(interim)
+    unmapped = firms["pkd_main"].notna() & firms["pkd2025_main"].isna()
+    if unmapped.any():
+        log.warning("%s records have a PKD code that could not be mapped to PKD 2025", int(unmapped.sum()))
 
     results = {}
     base = SurvivalParams()
     for name, params, labels in [
-        ("survival_by_section", SurvivalParams(group_col="pkd_section"), PKD2007_SECTION_NAMES_EN),
-        ("survival_by_division", SurvivalParams(group_col="pkd_division"), division_labels(firms)),
-        ("survival_by_section_susp_exit", SurvivalParams(group_col="pkd_section", suspension_as_exit=True), PKD2007_SECTION_NAMES_EN),
+        ("survival_by_section", SurvivalParams(group_col="pkd2025_section"), PKD2025_SECTION_NAMES_EN),
+        ("survival_by_division", SurvivalParams(group_col="pkd2025_division"), division_labels(firms)),
+        ("survival_by_section_susp_exit", SurvivalParams(group_col="pkd2025_section", suspension_as_exit=True), PKD2025_SECTION_NAMES_EN),
     ]:
         prepared = prepare_durations(firms, snapshot, params)
         table = survival_table(prepared, params, labels)
@@ -62,14 +63,14 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
     con.close()
 
     if charts:
-        source = f"Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. Kaplan–Meier estimate."
+        source = f"Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. Kaplan–Meier estimate. Industries: PKD 2025 (PKD 2007 codes mapped with the official GUS key)."
         for h in base.horizons:
             survival_bar_chart(
                 results["survival_by_division"],
                 horizon=h,
                 out_path=config.CHARTS_DIR / f"01_survival_{h}y_by_division_{snapshot}.png",
                 title=f"How many Szczecin businesses survive {h} year{'s' if h > 1 else ''}?",
-                subtitle=f"Sole proprietorships started {base.date_range[0][:4]}–{base.date_range[1][:4]}, 15 largest industries (PKD division)",
+                subtitle=f"Sole proprietorships started {base.date_range[0][:4]}–{base.date_range[1][:4]}, 15 largest industries (PKD 2025 division)",
                 source=source,
             )
         log.info("charts written to %s", config.CHARTS_DIR)

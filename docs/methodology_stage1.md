@@ -7,12 +7,19 @@ nadal po 1, 3 i 5 latach — w podziale na branże (PKD)?
 
 ## Populacja
 
-- Wpisy CEIDG z adresem głównego miejsca działalności w gminie Szczecin
-  (`gmina=Szczecin` w API + kontrola `terc` zaczynającego się od `3262011`).
+- Wpisy CEIDG z adresem głównego miejsca działalności w Szczecinie, z dwóch źródeł:
+  - **firmy żyjące** (aktywne, zawieszone, wyłącznie w spółce cywilnej) — raport CSV
+    „Zarejestrowane działalności – zachodniopomorskie”, filtr `Gmina = Szczecin`;
+  - **firmy wykreślone** — API `/firmy?status=WYKRESLONY&miasto=Szczecin` + `/firma`, kontrola
+    `terc` zaczynającego się od `3262011`.
+  - Firma zamknięta po wygenerowaniu raportu występuje w obu źródłach → wygrywa rekord z API
+    (klucz: hash NIP/REGON + data startu).
 - Data rozpoczęcia w oknie **2012-01-01 – 2025-12-31** (parametr `date_range`).
   Dlaczego od 2012: CEIDG działa od 07.2011; firmy zamknięte przed migracją z gminnych ewidencji
   w ogóle nie trafiły do rejestru. Starsze kohorty byłyby więc sztucznie „nieśmiertelne”
   (left truncation / survivorship bias).
+- Uwaga: firmy wykreślone są pobierane tylko ze startem ≥ 2012, więc **`date_range` nie może zaczynać
+  się wcześniej niż `--start-year` pobierania** — inaczej starsze kohorty miałyby same firmy żyjące.
 - Wykluczone: status `OCZEKUJE_NA_ROZPOCZECIE_DZIALANOSCI`, brak lub błędne daty.
 
 ## Definicje
@@ -22,7 +29,7 @@ nadal po 1, 3 i 5 latach — w podziale na branże (PKD)?
 | start | `dataRozpoczecia` |
 | zdarzenie (koniec firmy) | `dataZakonczenia`, a gdy brak — `dataWykreslenia` |
 | obserwacja ucięta (censoring) | firma nadal w rejestrze na dzień snapshotu (`AKTYWNY`, `ZAWIESZONY`, `WYLACZNIE_W_FORMIE_SPOLKI`) |
-| branża | PKD główne (`pkdGlowny`), grupowanie po dziale (2 cyfry) i sekcji (litera, tylko PKD 2007) |
+| branża | PKD główne, **ujednolicone do PKD 2025** (kody 2007 przez oficjalny klucz GUS, patrz `pkd_mapping.md`); grupowanie po dziale (`pkd2025_division`) i sekcji (`pkd2025_section`) |
 
 **Wariant wrażliwości:** zawieszenie trwające w dniu snapshotu traktujemy jako koniec firmy
 (`suspension_as_exit=True`). Różnica między wariantami pokazuje, ile „żywych” firm jest de facto
@@ -40,9 +47,8 @@ uśpionych.
 ## Odtworzenie
 
 ```
-python -m src.ingest.ceidg all --snapshot <data>
-python -m src.transform.ceidg_clean --snapshot <data>
-python -m src.analysis.run_stage1 --snapshot <data>
+python -m src.ingest.ceidg all --snapshot <data>      # raporty + wykreślone z API (~7–8 h, wznawialne)
+python -m src.analysis.run_stage1 --snapshot <data>   # transformacja + analiza + wykresy
 ```
 
 Wyniki: `data/processed/survival_*_szczecin_<data>.parquet`, widoki `stage1_*` w

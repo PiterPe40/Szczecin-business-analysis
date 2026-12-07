@@ -14,11 +14,10 @@ copy .env.example .env   # wpisz CEIDG_API_TOKEN
 ## Etap 1 — przeżywalność firm (CEIDG)
 
 ```powershell
-# 1. pobranie (wznawialne; --budget ogranicza liczbę zapytań w jednym uruchomieniu)
+# 1. pobranie: raporty CSV firm żyjących + firmy wykreślone z API (~7–8 h, wznawialne;
+#    --budget ogranicza liczbę zapytań w jednym uruchomieniu)
 .venv\Scripts\python -m src.ingest.ceidg all --snapshot 2026-12-07
-# 2. czyszczenie + anonimizacja
-.venv\Scripts\python -m src.transform.ceidg_clean --snapshot 2026-12-07
-# 3. analiza, tabele w DuckDB/Parquet, wykresy
+# 2. czyszczenie, anonimizacja, PKD 2025, analiza, tabele DuckDB/Parquet, wykresy
 .venv\Scripts\python -m src.analysis.run_stage1 --snapshot 2026-12-07
 ```
 

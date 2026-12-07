@@ -10,7 +10,7 @@ from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durat
 from src.ingest import ceidg
 from src.ingest.http_client import PoliteClient, _flatten_params
 from src.transform import pkd
-from src.transform.ceidg_clean import build_firms_table, flatten_firm
+from src.transform.ceidg_clean import build_firms_table, firm_key, flatten_firm, report_to_rows
 
 SNAP = "2026-12-07"
 
@@ -19,7 +19,7 @@ def firm(i, start, end=None, status="AKTYWNY", code="5610A", terc="3262011", rok
     return {
         "id": f"id-{i}",
         "nazwa": "SECRET NAME",
-        "wlasciciel": {"imie": "Jan", "nazwisko": "Kowalski", "nip": "1112223344", "regon": "123"},
+        "wlasciciel": {"imie": "Jan", "nazwisko": "Kowalski", "nip": f"11122233{i:02d}", "regon": "123"},
         "telefon": "500000000",
         "adresDzialalnosci": {"miasto": "Szczecin", "gmina": "Szczecin", "terc": terc, "kod": "70-001"},
         "rokPkd": rok,
@@ -32,20 +32,31 @@ def firm(i, start, end=None, status="AKTYWNY", code="5610A", terc="3262011", rok
     }
 
 
+def api_df(recs, terc="3262011"):
+    df = pd.DataFrame([flatten_firm(r) for r in recs])
+    df["in_area"] = df["addr_terc"].fillna("").str.startswith(terc)
+    return build_firms_table(pd.DataFrame(), df)
+
+
 def test_pkd_helpers():
     assert pkd.normalize_code("56.10.A") == "5610A"
+    assert pkd.normalize_code(float("nan")) is None and pkd.normalize_code("nan") is None
     assert pkd.division("5610A") == "56"
     assert pkd.section_pkd2007("5610A") == "I"
     assert pkd.section_pkd2007("4791Z") == "G"
     assert pkd.section_pkd2007("6201Z") == "J"
+    # PKD 2025: J split, letters shifted; 2007 codes go through the GUS key
+    assert pkd.section_pkd2025("6210B") == "K" and pkd.section_pkd2025("6831Z") == "M"
+    assert pkd.to_pkd2025("62.01.Z", "2007") == "6210B" and pkd.to_pkd2025("4520Z", "2007") == "9531A"
+    assert pkd.to_pkd2025("6210A", "2025") == "6210A" and pkd.to_pkd2025(None, "2007") is None
 
 
 def test_flatten_drops_personal_data():
     row = flatten_firm(firm(1, "2015-01-01"))
     flat = json.dumps(row, default=str)
-    for secret in ("SECRET NAME", "Kowalski", "1112223344", "500000000"):
+    for secret in ("SECRET NAME", "Kowalski", "1112223301", "500000000"):
         assert secret not in flat
-    assert row["pkd_section"] == "I" and row["n_pkd"] == 2
+    assert row["pkd2025_main"] == "5611Z" and row["pkd2025_section"] == "I" and row["n_pkd"] == 2
 
 
 def test_survival_known_values():
@@ -54,8 +65,8 @@ def test_survival_known_values():
     recs += [firm(i, "2015-01-01") for i in range(5, 10)]
     # a record outside Szczecin and a pending one must be excluded
     recs += [firm(98, "2015-01-01", terc="0261011"), firm(99, "2015-01-01", status="OCZEKUJE_NA_ROZPOCZECIE_DZIALANOSCI")]
-    df = build_firms_table(recs)
-    p = SurvivalParams(group_col="pkd_section", min_n=1)
+    df = api_df(recs)
+    p = SurvivalParams(group_col="pkd2025_section", min_n=1)
     prep = prepare_durations(df, SNAP, p)
     assert len(prep) == 10
     t = survival_table(prep, p)
@@ -68,17 +79,46 @@ def test_survival_known_values():
 
 def test_suspension_sensitivity():
     recs = [firm(1, "2016-01-01", status="ZAWIESZONY", susp="2016-06-01"), firm(2, "2016-01-01")]
-    df = build_firms_table(recs)
+    df = api_df(recs)
     base = prepare_durations(df, SNAP, SurvivalParams(min_n=1))
     sens = prepare_durations(df, SNAP, SurvivalParams(min_n=1, suspension_as_exit=True))
     assert base["event"].sum() == 0 and sens["event"].sum() == 1
 
 
 def test_censored_horizon_is_nan():
-    df = build_firms_table([firm(1, "2025-06-01")])
+    df = api_df([firm(1, "2025-06-01")])
     p = SurvivalParams(min_n=1)
     t = survival_table(prepare_durations(df, SNAP, p), p)
     assert pd.isna(t.loc[0, "surv_3y"])
+
+
+def report_raw(rows):
+    cols = ["Nip", "Regon", "Nazwisko", "Imie", "Telefon", "Gmina", "Miejscowosc", "Powiat", "KodPocztowy", "Ulica",
+            "NrBudynku", "GlownyKodPkd", "PozostaleKodyPkd", "RokPKD", "StatusDzialalnosci", "DataRozpoczeciaDzialalnosci",
+            "DataZakonczeniaDzialalnosci", "DataZawieszeniaDzialalnosci", "DataWznowieniaDzialalnosci"]
+    return pd.DataFrame([dict(zip(cols, r)) for r in rows], columns=cols, dtype=object)
+
+
+def test_report_rows_and_merge_with_api():
+    raw = report_raw([
+        ["1112223301", "1", "Kowalski", "Jan", "500", "Szczecin", "Szczecin", "Szczecin", "70-001", "Ul", "1",
+         "5610A", "4711Z$##$5630Z", "2025", "Zawieszony", "2015-01-01", None, "2020-01-01", None],
+        ["999", "2", "Nowak", "Ola", "600", "Police", "Police", "policki", "72-010", "Ul", "2",
+         "9602Z", None, "2007", "Aktywny", "2016-01-01", None, None, None],
+        # same business as API record 1 below (closed after the report was generated)
+        ["1112223302", "3", "X", "Y", "700", "Szczecin", "Szczecin", "Szczecin", "70-002", "Ul", "3",
+         "4120Z", None, "2007", "Aktywny", "2014-01-01", None, None, None],
+    ])
+    living = report_to_rows(raw, "Szczecin")
+    assert len(living) == 2
+    row = living.iloc[0]
+    assert row["status"] == "ZAWIESZONY" and row["pkd_all"] == ["4711Z", "5610A", "5630Z"] and row["pkd2025_main"] == "5610A" and row["pkd2025_section"] == "I"
+    assert "Kowalski" not in json.dumps(living.astype(str).to_dict("records"))
+    closed = pd.DataFrame([flatten_firm(firm(2, "2014-01-01", "2026-12-06", "WYKRESLONY", code="4120Z"))])
+    closed["in_area"] = True
+    merged = build_firms_table(living, closed)
+    assert len(merged) == 2
+    assert merged.loc[merged.firm_key == firm_key("1112223302", None, "2014-01-01"), "source"].iat[0] == "api"
 
 
 def test_flatten_params_repeats_list_keys():
@@ -133,3 +173,27 @@ def test_ingest_list_and_details(tmp_path, monkeypatch):
     ceidg.run_list(client, params)
     ceidg.run_details(client, params)
     assert len(client.session.calls) == n_calls
+
+
+def test_pkd_key_parser_handles_layout_quirks():
+    from src.transform.pkd_key import parse_key_text, validate
+
+    a = ""
+    text = "\n".join([
+        "II. WZAJEMNE RELACJE POMIĘDZY PKD 2007 I PKD 2025",
+        "Kod PKD ",
+        f"01.41.Z Chów bydła mlecznego 01.41.Z Chów bydła mlecznego 1 {a} 1  ",
+        "=== p37", "37 ", " ", "Kod PKD ",
+        f"01.42.Z Chów pozostałego bydła 01.41.Z Chów bydła mlecznego 1 {a} 2  ",
+        f"  01.42.Z Chów pozostałego bydła 1 {a} 2 TAK ",
+        "01.28.Z ", "Uprawa roślin przyprawowych", "i aromatycznych ",
+        f"01.13.Z Uprawa warzyw 1 {a} 2  ",
+        "  01.28.Z ", "Uprawa roślin przyprawowych ", f"1 {a} 2 TAK ",
+        f"30.30.Z Produkcja statków 30.31.Z Produkcja cywilnych statków 1 {a} 2 1 TAK ",
+        f"  30.32.Z Produkcja wojskowych statków 1 {a} 2  ",
+    ])
+    df = parse_key_text(text)
+    primary = dict(df.loc[df.is_primary, ["pkd2007", "pkd2025"]].values.tolist())
+    assert primary == {"0141Z": "0141Z", "0142Z": "0142Z", "0128Z": "0128Z", "3030Z": "3031Z"}
+    v = validate(df)
+    assert not v["codes_without_primary"] and not v["codes_with_multiple_primary"]
