@@ -117,6 +117,7 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
         log.info("%s: %s of %s reliable divisions flagged (%s)", name, int(t[flag].sum()), int(t["reliable"].sum()) - 1, flag)
 
     results["km_curves_agents_6629"] = sensitivity.km_curves_by_secondary_code(firms, snapshot, base, "6629Z")
+    results["sens_agents_closure_timing"] = sensitivity.closure_timing_by_secondary_code(firms, snapshot, base, "6629Z")
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(config.DUCKDB_PATH))

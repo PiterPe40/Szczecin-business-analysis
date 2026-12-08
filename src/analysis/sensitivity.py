@@ -123,3 +123,27 @@ def km_curves_by_secondary_code(firms: pd.DataFrame, snapshot: str, base: Surviv
         c.insert(0, "segment", name)
         parts.append(c)
     return pd.concat(parts, ignore_index=True)
+
+
+def closure_timing_by_secondary_code(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code: str,
+                                     window_months: tuple[float, float] = (11, 13)) -> pd.DataFrame:
+    """Share of closures that happen within `window_months` after start, with / without `code`.
+
+    Detects fixed-term patterns (e.g. 12-month agent contracts): a spike vs the rest of the population.
+    """
+    code = code.replace(".", "")
+    has = firms["pkd_all"].map(lambda a: a is not None and code in list(a))
+    lo, hi = window_months
+    rows = []
+    for name, sub in [(f"with_{code}", firms[has]), (f"without_{code}", firms[~has])]:
+        d = prepare_durations(sub, snapshot, base)
+        months = d.loc[d["event"] == 1, "duration_years"] * 12
+        rows.append({
+            "segment": name,
+            "closures": len(months),
+            "window_months": f"{lo:g}-{hi:g}",
+            "share_in_window": float(((months >= lo) & (months < hi)).mean()) if len(months) else float("nan"),
+            "share_within_hi": float((months < hi).mean()) if len(months) else float("nan"),
+            "median_months_to_close": float(months.median()) if len(months) else float("nan"),
+        })
+    return pd.DataFrame(rows)

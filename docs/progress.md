@@ -62,3 +62,13 @@ Następne kroki:
   Tytuły = teza, liczby w tytułach liczone z danych. Stare `01_survival_{1,3,5}y_by_division` usunięte.
 - Korekta tezy o trendzie: to dołek kohort 2014–2017, a nie stała poprawa (`methodology_stage1.md`).
 - Następny krok: szkice postów PL+EN w `outputs/posts/` do tych trzech wykresów.
+
+## 2026-12-08 (cd.) — szkice postów etapu 1
+
+- `outputs/posts/01_przezywalnosc_branz.md`, `02_dolek_2014_2017.md`, `03_agenci_ubezpieczeniowi.md`
+  (PL + EN). Na górze każdego pliku komentarz: wykres i tabele, z których pochodzą liczby.
+- Nowa tabela `stage1_sens_agents_closure_timing` (udział zamknięć w 11.–13. miesiącu), aby liczby z posta 03
+  wychodziły ze skryptu.
+- Przed publikacją: podmienić `[link]` na link do repo/metodologii.
+
+Definition of done etapu 1: wszystko oprócz zmiany linii „Aktualny etap” w `CLAUDE.md` — czeka na akceptację postów.
