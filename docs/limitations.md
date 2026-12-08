@@ -55,3 +55,20 @@ Lista rzeczy, których nie wiemy albo które mogą zniekształcać wnioski. Mate
 - Filtr raportu `Gmina == "Szczecin"` jest kompletny: 0 rekordów z `Miejscowosc = Szczecin` i inną gminą,
   0 rekordów Szczecina w raportach wielkopolskim i pomorskim (poza 1).
 - 52 rekordy mają kod PKD niemapowalny na PKD 2025 (wypadają z analiz branżowych).
+
+## Etap 2 — nasycenie rynku
+
+19. **Tylko JDG.** Spółki (KRS) nie są liczone; w miastach z większą liczbą spółek w danej branży
+    (np. IT w Poznaniu i Gdańsku) gęstość JDG nie oddaje całej podaży. Do uzupełnienia z REGON.
+20. **JDG = podaż usług + forma zatrudnienia.** Kontrakty B2B (IT, medycyna, pielęgniarstwo) zawyżają
+    gęstość tam, gdzie pracodawcy tak zatrudniają. Gęstość nie mówi o popycie ani o wielkości firm.
+21. **Mianownik to ludność zameldowana/rezydująca wg GUS (2025),** nie klienci: nie uwzględnia
+    dojeżdżających, turystów (Gdańsk), studentów ani siły nabywczej.
+22. **Różne momenty.** Firmy: stan na 7.12.2026; ludność: 2025 (najnowszy rok w BDL na 8.12.2026).
+23. **Mapowanie PKD na poziomie podklas.** Przy podziałach 1:n porównanie podklas bywa artefaktem; flagi
+    przechodzą test odporności (PKD 2007 vs 2025 osobno), ale wartości gęstości podklas „nowych” w PKD 2025
+    (np. 86.93.Z) należy czytać ostrożnie.
+24. **Brak PKD głównego** — Gdańsk 4,7% żyjących firm, Szczecin 2,5%, Poznań 0,5%. Wliczone do „ogółem”,
+    wypadają z branż; lekko zaniża gęstości branżowe Gdańska.
+25. **Lokalne skupiska rejestracji** (np. 163 „portale internetowe” w Szczecinie z lat 2013–2015) potrafią
+    wywindować mały dział — zawsze sprawdzamy rozkład roczników i kodów dodatkowych przed tezą.

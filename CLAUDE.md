@@ -18,7 +18,7 @@ Kod, nazwy zmiennych, komentarze i commity: po angielsku.
 3. **Analiza osiedli** — demografia (GUS), punkty usługowe (OSM), ceny transakcyjne (RCN) → gdzie brakuje usług.
 4. **Model niszy** — połączenie etapów 1–3 w ranking 3–5 nisz z uzasadnieniem.
 
-Aktualny etap: **1** (aktualizuj tę linię po zamknięciu etapu).
+Aktualny etap: **2** (aktualizuj tę linię po zamknięciu etapu).
 
 ## Źródła danych
 

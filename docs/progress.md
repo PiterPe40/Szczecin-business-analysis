@@ -79,3 +79,17 @@ Definition of done etapu 1: wszystko oprócz zmiany linii „Aktualny etap” w 
 - Słownik etykiet `src/viz/labels.py`; oficjalne nazwy działów PKD 2025 z PDF GUS → `docs/reference/pkd2025_divisions_pl.csv`
   (`src/transform/pkd_names.py`), skróty ręczne w `DIVISION_SHORT_PL`.
 - Testy: 13/13.
+
+## 2026-12-08 — start etapu 2 (nasycenie rynku)
+
+- Etap 1 zamknięty: „Aktualny etap” w `CLAUDE.md` = 2.
+- GUS BDL zweryfikowane (Swagger + limity) → `src/ingest/bdl.py`; ludność 2025 trzech miast.
+- `config.AREAS` (Szczecin, Poznań, Gdańsk): filtr raportu po `Powiat` (Poznań ma delegatury w kolumnie Gmina).
+- `src/transform/living_firms.py`, `src/analysis/saturation.py` (gęstość, peers, gap_firms, flagi,
+  test odporności PKD 2007/2025), `src/analysis/run_stage2.py`.
+- Nazwy podklas PKD 2025 z PDF GUS → `docs/reference/pkd2025_subclasses_pl.csv`.
+- Wyniki i interpretacja: `docs/methodology_stage2.md`; ograniczenia: `limitations.md` pkt 19–25. Testy: 15/15.
+
+Następne kroki:
+1. Wybór tez etapu 2 → wykresy (PL/EN, `--lang`) → 2–4 posty.
+2. Opcjonalnie: REGON (spółki) dla IT/usług profesjonalnych; płace z BDL jako proxy siły nabywczej.

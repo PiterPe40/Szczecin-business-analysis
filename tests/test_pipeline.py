@@ -286,3 +286,55 @@ def test_pkd_names_parser_layouts():
     names = parse_division_names(lines)
     assert names == {"10": "Produkcja artykułów spożywczych", "11": "Produkcja napojów",
                      "12": "Produkcja wyrobów tytoniowych", "13": "Produkcja wyrobów tekstylnych"}
+
+
+def _sat_firms(spec):
+    """spec: list of (area, pkd2025_main, pkd_year, n) → minimal living-firms frame."""
+    rows = []
+    for area, code, year, n in spec:
+        rows += [{"area": area, "status": "AKTYWNY", "pkd2025_main": code, "pkd2025_division": code[:2],
+                  "pkd_year": year}] * n
+    return pd.DataFrame(rows)
+
+
+def test_saturation_density_gap_and_robustness():
+    from src.analysis.saturation import SaturationParams, apply_robustness, compare, density_long, robustness
+
+    pop = pd.DataFrame({"area": ["szczecin", "poznan", "gdansk"], "year": 2025,
+                        "population": [100_000, 200_000, 100_000]})
+    spec = []
+    for year in ("2007", "2025"):
+        # 56: Szczecin 20 per city-equivalent vs peers 40 per 100k → real gap, present in both PKD versions
+        spec += [("szczecin", "5610A", year, 20), ("poznan", "5610A", year, 80), ("gdansk", "5610A", year, 40)]
+    # 86.93 artifact: only PKD-2025-coded firms land there; Szczecin has fewer of them
+    spec += [("szczecin", "8693Z", "2025", 30), ("poznan", "8693Z", "2025", 120), ("gdansk", "8693Z", "2025", 60)]
+    firms = _sat_firms(spec)
+    p = SaturationParams(group_col="pkd2025_main", min_firms=10, robust_min_firms=10)
+    long = density_long(firms, pop, p)
+    row = long[(long.area == "szczecin") & (long.group == "5610A")].iloc[0]
+    assert row["firms"] == 40 and row["per_1000"] == pytest.approx(0.4)
+    t = compare(long, p)
+    r = t.set_index("group").loc["5610A"]
+    assert r["per1000_peers"] == pytest.approx(240 / 300_000 * 1000)
+    assert r["ratio_vs_peers"] == pytest.approx(0.5) and r["gap_firms"] == pytest.approx(40)
+    assert r["flag"] == "under" and bool(r["peers_agree"])
+    t2 = apply_robustness(t, robustness(firms, pop, p), p).set_index("group")
+    assert t2.loc["5610A", "flag"] == "under" and bool(t2.loc["5610A", "robust"])
+    assert t2.loc["8693Z", "flag_raw"] == "under" and t2.loc["8693Z", "flag"] == ""  # no PKD 2007 support
+
+
+def test_bdl_rows_and_report_powiat_filter():
+    from src.ingest.bdl import to_rows
+
+    payload = {"unitId": "023216562011", "unitName": "Szczecin",
+               "results": [{"id": 72305, "values": [{"year": "2025", "val": 383786, "attrId": 1}]}]}
+    rows = to_rows(payload, "szczecin")
+    assert rows == [{"area": "szczecin", "bdl_unit": "023216562011", "unit_name": "Szczecin", "var_id": "72305",
+                     "year": 2025, "value": 383786, "attr_id": 1}]
+    raw = pd.DataFrame([{"Gmina": "Poznań", "Powiat": "Poznań"}, {"Gmina": "Poznań-Jeżyce", "Powiat": "Poznań"},
+                        {"Gmina": "Suchy Las", "Powiat": "poznański"}])
+    for col in report_raw([]).columns.difference(raw.columns):
+        raw[col] = None
+    raw["Nip"], raw["DataRozpoczeciaDzialalnosci"], raw["StatusDzialalnosci"] = "1", "2020-01-01", "Aktywny"
+    assert len(report_to_rows(raw, column="Powiat", value="Poznań")) == 2
+    assert len(report_to_rows(raw, "Poznań")) == 1

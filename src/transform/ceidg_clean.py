@@ -126,9 +126,14 @@ def read_report(zip_path: Path) -> pd.DataFrame:
             return pd.read_csv(fh, sep=";", dtype=str, encoding="utf-8-sig")
 
 
-def report_to_rows(raw: pd.DataFrame, gmina: str) -> pd.DataFrame:
-    """Living-business report rows for one gmina → our schema (personal columns dropped)."""
-    r = raw[raw["Gmina"].eq(gmina)].copy()
+def report_to_rows(raw: pd.DataFrame, gmina: str | None = None, *, column: str = "Gmina",
+                   value: str | None = None) -> pd.DataFrame:
+    """Living-business report rows for one area → our schema (personal columns dropped).
+
+    Default: filter on `Gmina == gmina`. For city counties use column="Powiat" (Poznań's register also
+    uses the old district gminas 'Poznań-Jeżyce' etc., all inside powiat Poznań).
+    """
+    r = raw[raw[column].eq(value if value is not None else gmina)].copy()
     others = r["PozostaleKodyPkd"].fillna("").str.split(r"\$##\$", regex=True)
     out = pd.DataFrame(
         {

@@ -24,6 +24,15 @@ copy .env.example .env   # wpisz CEIDG_API_TOKEN
 
 Testy: `.venv\Scripts\python -m pytest -q`
 
+## Etap 2 — nasycenie rynku (CEIDG + GUS BDL)
+
+```powershell
+# ludność miast z BDL (bez klucza; limit anonimowy 100 zapytań / 15 min)
+.venv\Scripts\python -m src.ingest.bdl --snapshot 2026-12-08
+# firmy żyjące w Szczecinie, Poznaniu i Gdańsku + gęstość na 1000 mieszkańców + test odporności PKD
+.venv\Scripts\python -m src.analysis.run_stage2 --snapshot 2026-12-07 --population-snapshot 2026-12-08
+```
+
 ## Dokumentacja
 
 - [docs/data_sources.md](docs/data_sources.md) — API CEIDG v3 (zweryfikowane z dokumentacją)

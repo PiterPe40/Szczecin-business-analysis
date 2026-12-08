@@ -79,3 +79,28 @@ Log pobierania: `data/logs/`. Cały `data/` jest w `.gitignore` (dane osobowe pr
 | `KlasyfikacjaPKD2025.pdf` | <https://klasyfikacje.stat.gov.pl/static/pkd_25/pdf/KlasyfikacjaPKD2025.pdf> | przypisanie działów do sekcji PKD 2025 |
 
 Kopie w `data/raw/gus_pkd_keys_2026-12-07/`.
+
+## GUS — Bank Danych Lokalnych (BDL), API v1
+
+Zweryfikowane 2026-12-08 na żywym API i w Swaggerze (`https://bdl.stat.gov.pl/api/v1/swagger/doc/swagger.json`),
+opis limitów: `https://api.stat.gov.pl/Home/BdlApi`.
+
+- Baza: `https://bdl.stat.gov.pl/api/v1`, odpowiedzi JSON (`format=json`). Klucz opcjonalny w nagłówku
+  `X-ClientId` (`GUS_BDL_API_KEY` w `.env`); bez klucza działa.
+- Limity (anonimowy / zarejestrowany): 5 / 10 na s, 100 / 500 na 15 min, 1 000 / 5 000 na 12 h.
+  Klient trzyma 300/h bez klucza (1 zapytanie co 12 s).
+- `GET /units/search?name=…&level=6` → id jednostek (poziom 6 = gmina). Użyte:
+  Szczecin `023216562011`, Poznań `023016264011`, Gdańsk `042214361011` (wszystkie: rodzaj 1 = gmina miejska).
+- `GET /data/by-unit/{unit-id}?var-id=…&year=…` → `results[].values[] = {year, val, attrId}`.
+- Ludność: zmienna **72305** — temat P2137 „Ludność wg grup wieku i płci”, wiek ogółem, płeć ogółem, osoby.
+  Najnowszy rok w API (2026-12-08): **2025**. Szczecin 383 786, Poznań 534 239, Gdańsk 489 328.
+- Pobranie: `python -m src.ingest.bdl --snapshot 2026-12-08` → `data/raw/bdl_2026-12-08/` (surowe JSON),
+  `data/interim/bdl_population_2026-12-08.parquet`.
+
+## CEIDG — raporty dla Poznania i Gdańska (etap 2)
+
+- Te same dzienne raporty „Zarejestrowane działalności” co w etapie 1 (wielkopolskie, pomorskie; plik z 2026-12-07).
+- Filtr obszaru: kolumna **`Powiat`** (= nazwa miasta na prawach powiatu). W Poznaniu kolumna `Gmina` zawiera
+  też dawne delegatury („Poznań-Stare Miasto”, „-Grunwald”, „-Nowe Miasto”, „-Jeżyce”, „-Wilda”: 3 344 firmy),
+  które filtr po gminie by zgubił. Dla Szczecina i Gdańska `Powiat` i `Gmina` dają ten sam wynik.
+- Firmy żyjące: Szczecin 41 459, Poznań 61 170, Gdańsk 51 053.

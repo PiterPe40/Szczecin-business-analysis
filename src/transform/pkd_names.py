@@ -15,6 +15,8 @@ from pathlib import Path
 from src import config
 
 OUT_CSV = config.ROOT / "docs" / "reference" / "pkd2025_divisions_pl.csv"
+OUT_SUBCLASS_CSV = config.ROOT / "docs" / "reference" / "pkd2025_subclasses_pl.csv"
+SUBCLASS_LINE = re.compile(r"(?:^|\s)(\d{2}\.\d{2}\.[A-Z])\s+(.+)$")
 JUNK = re.compile(
     r"^(Struktura klasyfikacji \(wykaz grupowań\)|Dział Grupa Klasa Podklasa Nazwa grupowania|"
     r"II\. STRUKTURA.*|SEKCJA .*|\d{1,3})$"
@@ -74,8 +76,32 @@ def parse_division_names(lines: list[str]) -> dict[str, str]:
     return out
 
 
+def parse_subclass_names(lines: list[str]) -> dict[str, str]:
+    """'NN.NN.X name' (possibly after class / group codes on the same line), continued on following lines."""
+    out: dict[str, str] = {}
+    for i, line in enumerate(lines):
+        m = SUBCLASS_LINE.search(line)
+        if not m:
+            continue
+        code = m.group(1).replace(".", "")
+        name = [m.group(2)]
+        j = i + 1
+        while j < len(lines) and lines[j] and not CODE_LINE.match(lines[j]) and not DIV_INLINE.match(lines[j])                 and not JUNK.match(lines[j]) and not UPPER.match(lines[j]) and not re.fullmatch(r"\d{2}", lines[j]):
+            name.append(lines[j])
+            j += 1
+        out.setdefault(code, re.sub(r"\s+", " ", " ".join(name)).strip())
+    return out
+
+
 def run(pdf: Path) -> Path:
-    names = parse_division_names(_structure_lines(pdf))
+    lines = _structure_lines(pdf)
+    subclasses = parse_subclass_names(lines)
+    with OUT_SUBCLASS_CSV.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["subclass", "name_pl_official"])
+        for k in sorted(subclasses):
+            w.writerow([k, subclasses[k]])
+    names = parse_division_names(lines)
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     with OUT_CSV.open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
