@@ -18,7 +18,8 @@ copy .env.example .env   # wpisz CEIDG_API_TOKEN
 #    --budget ogranicza liczbę zapytań w jednym uruchomieniu)
 .venv\Scripts\python -m src.ingest.ceidg all --snapshot 2026-12-07
 # 2. czyszczenie, pseudonimizacja, PKD 2025, analiza, tabele DuckDB/Parquet, wykresy
-.venv\Scripts\python -m src.analysis.run_stage1 --snapshot 2026-12-07
+.venv\Scripts\python -m src.analysis.run_stage1 --snapshot 2026-12-07            # wykresy PL + EN (domyślnie --lang both)
+.venv\Scripts\python -m src.analysis.run_stage1 --snapshot 2026-12-07 --lang pl  # tylko polskie
 ```
 
 Testy: `.venv\Scripts\python -m pytest -q`

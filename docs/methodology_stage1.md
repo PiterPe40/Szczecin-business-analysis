@@ -115,8 +115,18 @@ vs 64,4%. Klasyfikacja zostaje po PKD głównym; szczegóły w `pkd_mapping.md`.
 
 ```
 python -m src.ingest.ceidg all --snapshot <data>      # raporty + wykreślone z API (~7–8 h, wznawialne)
-python -m src.analysis.run_stage1 --snapshot <data>   # transformacja + analiza + wykresy
+python -m src.analysis.run_stage1 --snapshot <data> [--lang pl|en|both]   # transformacja + analiza + wykresy
 ```
 
 Wyniki: `data/processed/survival_*_szczecin_<data>.parquet`, widoki `stage1_*` w
-`data/szczecin.duckdb`, wykresy `outputs/charts/01_survival_*`.
+`data/szczecin.duckdb`, wykresy `outputs/charts/0N_*_<data>_{pl,en}.png`.
+
+### Wykresy w dwóch językach
+
+- Teksty wykresów (tytuły, podtytuły, osie, legendy, stopka źródła) — słownik `src/viz/labels.py` (`TEXT`),
+  szablony z polami liczonymi z danych. Test pilnuje, że każdy klucz ma wersję PL i EN z tymi samymi polami.
+- Nazwy branż PL: skróty oficjalnych nazw działów PKD 2025 (`DIVISION_SHORT_PL`, ≤ 34 znaki). Oficjalne nazwy
+  w `docs/reference/pkd2025_divisions_pl.csv`, wygenerowane z PDF GUS:
+  `python -m src.transform.pkd_names data/raw/gus_pkd_keys_<data>/KlasyfikacjaPKD2025.pdf`.
+- Nazwy EN: `PKD2025_DIVISION_NAMES_EN` bez dopisków w nawiasach.
+- Format PL: data `7.12.2026`, separator tysięcy — twarda spacja; odmiana „po 5 latach” / „5 lat” / „3 lata”.

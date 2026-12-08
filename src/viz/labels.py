@@ -1,0 +1,215 @@
+"""PL/EN label dictionary for stage 1 charts.
+
+* Division names: PL = short forms of the official PKD 2025 division names
+  (docs/reference/pkd2025_divisions_pl.csv, parsed from the GUS PDF by src.transform.pkd_names);
+  EN = src.transform.pkd.PKD2025_DIVISION_NAMES_EN without parenthetical qualifiers.
+* Chart text: templates per chart and language. Placeholders are filled by `text()`.
+
+Keep every short PL name <= 34 characters so it fits the bar-chart label column on a phone.
+"""
+from __future__ import annotations
+
+import re
+
+from src.transform.pkd import PKD2025_DIVISION_NAMES_EN
+
+LANGS = ("pl", "en")
+
+DIVISION_SHORT_PL: dict[str, str] = {
+    "01": "Rolnictwo",
+    "02": "Leśnictwo",
+    "03": "Rybactwo",
+    "05": "Wydobycie węgla",
+    "06": "Wydobycie ropy i gazu",
+    "07": "Górnictwo rud metali",
+    "08": "Pozostałe górnictwo",
+    "09": "Usługi dla górnictwa",
+    "10": "Produkcja żywności",
+    "11": "Produkcja napojów",
+    "12": "Wyroby tytoniowe",
+    "13": "Produkcja tekstyliów",
+    "14": "Produkcja odzieży",
+    "15": "Wyroby skórzane",
+    "16": "Wyroby z drewna",
+    "17": "Papier i wyroby z papieru",
+    "18": "Poligrafia",
+    "19": "Koks i rafinacja ropy",
+    "20": "Chemikalia",
+    "21": "Leki i farmaceutyki",
+    "22": "Wyroby z gumy i tworzyw",
+    "23": "Wyroby mineralne niemetaliczne",
+    "24": "Produkcja metali",
+    "25": "Wyroby metalowe",
+    "26": "Komputery i elektronika",
+    "27": "Urządzenia elektryczne",
+    "28": "Produkcja maszyn",
+    "29": "Pojazdy, przyczepy i naczepy",
+    "30": "Pozostały sprzęt transportowy",
+    "31": "Produkcja mebli",
+    "32": "Pozostała produkcja",
+    "33": "Naprawa i instalacja maszyn",
+    "35": "Energia, gaz i ciepło",
+    "36": "Dostawa wody",
+    "37": "Ścieki",
+    "38": "Odpady i odzysk",
+    "39": "Rekultywacja",
+    "41": "Budowa budynków",
+    "42": "Inżynieria lądowa i wodna",
+    "43": "Roboty budowlane specjalistyczne",
+    "46": "Handel hurtowy",
+    "47": "Handel detaliczny",
+    "49": "Transport lądowy",
+    "50": "Transport wodny",
+    "51": "Transport lotniczy",
+    "52": "Magazynowanie i logistyka",
+    "53": "Poczta i kurierzy",
+    "55": "Zakwaterowanie",
+    "56": "Gastronomia",
+    "58": "Działalność wydawnicza",
+    "59": "Film, wideo i nagrania",
+    "60": "Nadawanie i agencje informacyjne",
+    "61": "Telekomunikacja",
+    "62": "Programowanie i doradztwo IT",
+    "63": "Hosting i usługi informacyjne",
+    "64": "Usługi finansowe",
+    "65": "Ubezpieczenia",
+    "66": "Wsparcie finansów i ubezpieczeń",
+    "68": "Nieruchomości",
+    "69": "Prawo, księgowość i podatki",
+    "70": "Doradztwo w zarządzaniu",
+    "71": "Architektura i inżynieria",
+    "72": "Badania i rozwój",
+    "73": "Reklama i badanie rynku",
+    "74": "Pozostałe usługi profesjonalne",
+    "75": "Weterynaria",
+    "77": "Wynajem i dzierżawa",
+    "78": "Zatrudnienie i rekrutacja",
+    "79": "Turystyka i rezerwacje",
+    "80": "Ochrona i detektywi",
+    "81": "Sprzątanie i tereny zielone",
+    "82": "Obsługa biura i wsparcie firm",
+    "84": "Administracja publiczna",
+    "85": "Edukacja",
+    "86": "Opieka zdrowotna",
+    "87": "Pomoc społeczna z zakwaterowaniem",
+    "88": "Pomoc społeczna bez zakwaterowania",
+    "90": "Działalność twórcza i artystyczna",
+    "91": "Kultura, biblioteki i muzea",
+    "92": "Gry hazardowe",
+    "93": "Sport, rozrywka i rekreacja",
+    "94": "Organizacje członkowskie",
+    "95": "Naprawa sprzętu i pojazdów",
+    "96": "Usługi indywidualne",
+    "97": "Gospodarstwa domowe – pracodawcy",
+    "98": "Gosp. domowe – na własny użytek",
+    "99": "Organizacje eksterytorialne",
+}
+
+
+def division_label(code: str, lang: str) -> str:
+    """Short, reader-facing division name (no PKD number)."""
+    if lang == "pl":
+        return DIVISION_SHORT_PL.get(code, code)
+    name = PKD2025_DIVISION_NAMES_EN.get(code, code)
+    return re.sub(r"\s*\(.*?\)", "", name).strip()
+
+
+def division_labels(codes, lang: str) -> dict[str, str]:
+    return {c: division_label(c, lang) for c in codes}
+
+
+def fmt_int(n: int, lang: str) -> str:
+    """974 / 1,234 (en) / 1 234 (pl, non-breaking space)."""
+    s = f"{int(n):,}"
+    return s.replace(",", " ") if lang == "pl" else s
+
+
+def fmt_date(iso: str, lang: str) -> str:
+    """2026-12-07 (en, ISO) / 7.12.2026 (pl)."""
+    if lang != "pl":
+        return iso
+    y, m, d = iso.split("-")
+    return f"{int(d)}.{m}.{y}"
+
+
+def fmt_pct(x: float) -> str:
+    return f"{x:.0%}"
+
+
+def years_word(n: int, lang: str, case: str = "after") -> str:
+    """'year(s)' in English; in Polish the form depends on the phrase:
+    case="after" → 'po 1 roku' / 'po 5 latach';  case="count" → '1 rok' / '3 lata' / '5 lat'."""
+    if lang == "en":
+        return "year" if n == 1 else "years"
+    if case == "after":
+        return "roku" if n == 1 else "latach"
+    if n == 1:
+        return "rok"
+    return "lata" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "lat"
+
+
+TEXT: dict[str, dict[str, str]] = {
+    "source": {
+        "en": ("Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. "
+               "Kaplan–Meier estimate; a business counts as operating until it is closed in the registry "
+               "(suspended = still registered). Industries: PKD 2025, older codes mapped with the official GUS key."),
+        "pl": ("Źródło: CEIDG (dane.biznes.gov.pl), jednoosobowe działalności zarejestrowane w Szczecinie, stan na {snapshot}. "
+               "Estymator Kaplana–Meiera; firma działa, dopóki nie zostanie zamknięta w rejestrze "
+               "(zawieszona = nadal zarejestrowana). Branże: PKD 2025, starsze kody przemapowane oficjalnym kluczem GUS."),
+    },
+    # chart 1 — ranking by industry
+    "c1_title": {
+        "en": "Accountants and doctors last. Shops, transport and restaurants churn.",
+        "pl": "Księgowi i lekarze trwają. Sklepy, transport i gastronomia rotują.",
+    },
+    "c1_subtitle": {
+        "en": ("Share of Szczecin sole proprietorships still operating {h} {years_count} after start, "
+               "15 largest industries, businesses started {y0}–{y1}"),
+        "pl": ("Odsetek jednoosobowych firm w Szczecinie działających {h} {years_count} po założeniu, "
+               "15 największych branż, firmy założone w latach {y0}–{y1}"),
+    },
+    "c1_xlabel": {"en": "Still operating after {h} {years}", "pl": "Działa po {h} {years}"},
+    "c1_avg": {"en": "Szczecin average {v}", "pl": "Średnia miasta {v}"},
+    "c1_note": {
+        "en": "Finance & insurance auxiliaries are pulled down by insurance-agent registrations (see the agent chart).",
+        "pl": "Wynik branży „wsparcie finansów i ubezpieczeń” zaniżają firmy agentów ubezpieczeniowych (patrz wykres o agentach).",
+    },
+    # chart 2 — cohort trend
+    "c2_title": {
+        "en": "The 2014–2017 slump is over: {v} of new businesses now survive 3 years",
+        "pl": "Dołek z lat 2014–2017 minął: {v} nowych firm przetrwa dziś 3 lata",
+    },
+    "c2_subtitle": {
+        "en": "Share of Szczecin sole proprietorships still operating 1 and 3 years after start, by start year",
+        "pl": "Odsetek jednoosobowych firm w Szczecinie działających 1 rok i 3 lata po założeniu, wg roku założenia",
+    },
+    "c2_series_1": {"en": "After 1 year", "pl": "Po 1 roku"},
+    "c2_series_3": {"en": "After 3 years", "pl": "Po 3 latach"},
+    "c2_xlabel": {"en": "Year the business started", "pl": "Rok założenia firmy"},
+    "c2_source_extra": {
+        "en": " Only start years fully observable for the horizon are shown.",
+        "pl": " Pokazano tylko roczniki, które można obserwować przez cały okres.",
+    },
+    # chart 3 — insurance agents
+    "c3_title": {
+        "en": "Half of insurance-agent businesses close within {m} years.",
+        "pl": "Połowa firm agentów ubezpieczeniowych zamyka się w ciągu {m} lat.",
+    },
+    "c3_subtitle": {
+        "en": ("Szczecin sole proprietorships declaring PKD 66.29 (insurance & pension auxiliary activities, "
+               "n = {n}) vs all others, started {y0}–{y1}"),
+        "pl": ("Jednoosobowe firmy w Szczecinie z kodem PKD 66.29 (działalność wspomagająca ubezpieczenia "
+               "i fundusze emerytalne, n = {n}) wobec pozostałych, założone w latach {y0}–{y1}"),
+    },
+    "c3_agents": {"en": "Insurance agents", "pl": "Agenci ubezpieczeniowi"},
+    "c3_others": {"en": "All other businesses", "pl": "Pozostałe firmy"},
+    "c3_xlabel": {"en": "Years since the business started", "pl": "Lata od założenia firmy"},
+    "c3_ylabel": {"en": "Still operating", "pl": "Nadal działa"},
+    "c3_source_extra": {"en": " Shaded band: 95% confidence interval.", "pl": " Cieniowanie: 95% przedział ufności."},
+}
+
+
+def text(key: str, lang: str, **kw) -> str:
+    if lang not in LANGS:
+        raise ValueError(f"unknown language {lang!r}; expected one of {LANGS}")
+    return TEXT[key][lang].format(**kw)

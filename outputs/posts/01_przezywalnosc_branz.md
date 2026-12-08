@@ -1,6 +1,6 @@
 <!--
 Post 01 — stage 1, industry survival ranking.
-Chart: outputs/charts/01_survival_5y_by_industry_2026-12-07.png
+Chart: outputs/charts/01_survival_5y_by_industry_2026-12-07_pl.png (PL post) / _en.png (EN-only repost)
 Numbers: python -m src.analysis.run_stage1 --snapshot 2026-12-07
   stage1_survival_by_section (ALL row), stage1_survival_by_division, stage1_survival_by_section_susp_exit
 Before publishing: replace [link] with the repo / methodology link (first comment).

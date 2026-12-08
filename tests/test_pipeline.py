@@ -240,3 +240,49 @@ def test_secondary_code_split():
     out = sensitivity.secondary_code_split(df, SNAP, SurvivalParams(min_n=1), "66.29.Z").set_index("segment")
     assert out.loc["all", "n"] == 6 and out.loc["with_6629Z", "surv_1y"] == pytest.approx(0.25)
     assert out.loc["without_6629Z", "surv_1y"] == pytest.approx(1.0)
+
+
+def test_chart_labels_pl_en():
+    import csv
+
+    from src import config
+    from src.analysis.run_stage1 import chart_path
+    from src.transform.pkd import PKD2025_DIVISION_NAMES_EN
+    from src.viz import labels
+
+    official = {r["division"] for r in csv.DictReader(
+        open(config.ROOT / "docs/reference/pkd2025_divisions_pl.csv", encoding="utf-8"))}
+    assert len(official) == 87 and official == set(labels.DIVISION_SHORT_PL) == set(PKD2025_DIVISION_NAMES_EN)
+    assert max(len(v) for v in labels.DIVISION_SHORT_PL.values()) <= 34
+    assert labels.division_label("56", "pl") == "Gastronomia"
+    assert labels.division_label("47", "en") == "Retail trade"  # parenthetical qualifier dropped
+    # every text key exists in both languages with the same placeholders
+    import string
+    for key, by_lang in labels.TEXT.items():
+        assert set(by_lang) == set(labels.LANGS), key
+        fields = [{f for _, f, _, _ in string.Formatter().parse(by_lang[l]) if f} for l in labels.LANGS]
+        assert fields[0] == fields[1], key
+    assert labels.years_word(5, "pl", "after") == "latach" and labels.years_word(1, "pl", "after") == "roku"
+    assert labels.years_word(3, "pl", "count") == "lata" and labels.years_word(5, "pl", "count") == "lat"
+    assert labels.years_word(12, "pl", "count") == "lat" and labels.years_word(22, "pl", "count") == "lata"
+    assert labels.fmt_int(1234, "pl") == "1 234" and labels.fmt_int(1234, "en") == "1,234"
+    assert labels.fmt_date("2026-12-07", "pl") == "7.12.2026"
+    with pytest.raises(ValueError):
+        labels.text("c1_title", "de")
+    assert chart_path("01_x", "2026-12-07", "pl").name == "01_x_2026-12-07_pl.png"
+
+
+def test_pkd_names_parser_layouts():
+    from src.transform.pkd_names import parse_division_names
+
+    lines = [
+        "Dział Grupa Klasa Podklasa Nazwa grupowania", "SEKCJA C PRZETWÓRSTWO PRZEMYSŁOWE",
+        "10", "", "Produkcja artykułów", "spożywczych", "10.1", "Przetwarzanie mięsa",
+        "11 11.0", "", "Produkcja napojów", "11.01 11.01.Z Destylowanie",
+        "12 12.0 12.00 12.00.Z Produkcja wyrobów tytoniowych", "13", "Produkcja wyrobów tekstylnych", "13.1",
+        "47",  # page number: next code line is not 47.x
+        "13.10 13.10.Z Przygotowanie",
+    ]
+    names = parse_division_names(lines)
+    assert names == {"10": "Produkcja artykułów spożywczych", "11": "Produkcja napojów",
+                     "12": "Produkcja wyrobów tytoniowych", "13": "Produkcja wyrobów tekstylnych"}

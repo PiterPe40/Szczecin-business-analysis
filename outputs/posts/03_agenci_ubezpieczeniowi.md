@@ -1,6 +1,6 @@
 <!--
 Post 03 — stage 1, insurance-agent registrations (secondary PKD 66.29).
-Chart: outputs/charts/03_insurance_agents_km_2026-12-07.png
+Chart: outputs/charts/03_insurance_agents_km_2026-12-07_pl.png (PL post) / _en.png (EN-only repost)
 Numbers: python -m src.analysis.run_stage1 --snapshot 2026-12-07
   stage1_sens_all_agents_6629 (n, S1/S3/S5, median), stage1_km_curves_agents_6629 (9 vs 12 months),
   stage1_sens_agents_closure_timing (months 11-13 share), stage1_sens_div63_agents_6629 (division 63).

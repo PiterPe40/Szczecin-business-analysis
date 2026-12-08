@@ -72,3 +72,10 @@ Następne kroki:
 - Przed publikacją: podmienić `[link]` na link do repo/metodologii.
 
 Definition of done etapu 1: wszystko oprócz zmiany linii „Aktualny etap” w `CLAUDE.md` — czeka na akceptację postów.
+
+## 2026-12-08 (cd.) — wykresy PL/EN
+
+- `run_stage1 --lang pl|en|both` (domyślnie both); pliki `outputs/charts/0N_*_<snapshot>_{pl,en}.png`.
+- Słownik etykiet `src/viz/labels.py`; oficjalne nazwy działów PKD 2025 z PDF GUS → `docs/reference/pkd2025_divisions_pl.csv`
+  (`src/transform/pkd_names.py`), skróty ręczne w `DIVISION_SHORT_PL`.
+- Testy: 13/13.

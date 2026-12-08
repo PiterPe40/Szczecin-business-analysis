@@ -71,22 +71,32 @@ def survival_bar_chart(
     highlight_top: int = 4,
     highlight_bottom: int = 4,
     note: str | None = None,
+    labels: dict[str, str] | None = None,
+    xlabel: str | None = None,
+    avg_label: str = "Szczecin average {v}",
 ) -> Path:
-    """Ranked horizontal bars: share still operating after `horizon` years. Top = blue, bottom = orange."""
+    """Ranked horizontal bars: share still operating after `horizon` years. Top = blue, bottom = orange.
+
+    `labels` maps group → display name (language-specific); without it the table's `label` column is cleaned.
+    `avg_label` is a template with `{v}` for the overall value.
+    """
     col = f"surv_{horizon}y"
     t = table[(table["group"] != "ALL") & table["reliable"] & table[col].notna()].copy()
     t = t.nlargest(top_n, "n").sort_values(col).reset_index(drop=True)
     overall = table.loc[table["group"] == "ALL", col].iloc[0]
-    labels = (t["label"] if "label" in t else t["group"].astype(str)).map(_clean_label)
+    if labels:
+        names = t["group"].map(labels).fillna(t["group"].astype(str))
+    else:
+        names = (t["label"] if "label" in t else t["group"].astype(str)).map(_clean_label)
 
     n = len(t)
     colors = [ORANGE if i < highlight_bottom else BLUE if i >= n - highlight_top else MUTED for i in range(n)]
     fig = plt.figure(figsize=FIGSIZE, dpi=DPI)
-    ax = fig.add_axes((0.40, 0.155, 0.52, 0.63))
+    ax = fig.add_axes((0.40, 0.175, 0.52, 0.61))
     ax.barh(range(n), t[col] * 100, color=colors, height=0.68)
-    ax.set_yticks(range(n), labels, fontsize=17)
+    ax.set_yticks(range(n), names, fontsize=17)
     ax.axvline(overall * 100, color=TEXT, linewidth=1.5, zorder=3)
-    ax.text(overall * 100 + 1.0, n - 0.3, f"Szczecin average {overall:.0%}", fontsize=15, ha="left",
+    ax.text(overall * 100 + 1.0, n - 0.3, avg_label.format(v=f"{overall:.0%}"), fontsize=15, ha="left",
             va="bottom", color=TEXT, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
     for y, v in enumerate(t[col]):
         ax.text(v * 100 + 1.0, y, f"{v:.0%}", va="center", fontsize=16, fontweight="bold", color=TEXT,
@@ -94,7 +104,8 @@ def survival_bar_chart(
     ax.set_xlim(0, 100)
     ax.set_ylim(-0.6, n + 0.2)
     ax.set_xticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"], fontsize=14)
-    ax.set_xlabel(f"Still operating after {horizon} year{'s' if horizon != 1 else ''}", fontsize=15, labelpad=10)
+    xlabel = xlabel or f"Still operating after {horizon} year{'s' if horizon != 1 else ''}"
+    ax.set_xlabel(xlabel, fontsize=15, labelpad=10)
     _style_axes(ax, "x")
     _frame(fig, title, subtitle, source, note)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -104,11 +115,13 @@ def survival_bar_chart(
 
 
 def cohort_trend_chart(c1: pd.DataFrame, c3: pd.DataFrame, out_path: Path, title: str, subtitle: str,
-                       source: str, note: str | None = None) -> Path:
+                       source: str, note: str | None = None,
+                       series_names: tuple[str, str] = ("After 1 year", "After 3 years"),
+                       xlabel: str = "Year the business started") -> Path:
     """Two lines by start year: share alive after 1 year (blue) and after 3 years (orange)."""
     fig = plt.figure(figsize=FIGSIZE, dpi=DPI)
     ax = fig.add_axes((0.10, 0.17, 0.72, 0.58))
-    for df, color, name in [(c1, BLUE, "After 1 year"), (c3, ORANGE, "After 3 years")]:
+    for df, color, name in [(c1, BLUE, series_names[0]), (c3, ORANGE, series_names[1])]:
         x, y = df["start_year"], df["share_alive"] * 100
         ax.plot(x, y, color=color, linewidth=2.5, marker="o", markersize=8, markeredgecolor="white",
                 markeredgewidth=2, label=name, zorder=3)
@@ -119,7 +132,7 @@ def cohort_trend_chart(c1: pd.DataFrame, c3: pd.DataFrame, out_path: Path, title
     years = sorted(set(c1["start_year"]))
     ax.set_xticks(years[::2], [str(y) for y in years[::2]], fontsize=14)
     ax.set_xlim(years[0] - 1, years[-1] + 0.6)
-    ax.set_xlabel("Year the business started", fontsize=15, labelpad=10)
+    ax.set_xlabel(xlabel, fontsize=15, labelpad=10)
     ax.legend(loc="lower left", frameon=False, fontsize=14, ncol=2)
     _style_axes(ax, "y")
     _frame(fig, title, subtitle, source, note)
@@ -130,7 +143,8 @@ def cohort_trend_chart(c1: pd.DataFrame, c3: pd.DataFrame, out_path: Path, title
 
 
 def km_curves_chart(curves: pd.DataFrame, segments: dict[str, tuple[str, str]], out_path: Path, title: str,
-                    subtitle: str, source: str, mark_years: tuple[int, ...] = (1, 3, 5), note: str | None = None) -> Path:
+                    subtitle: str, source: str, mark_years: tuple[int, ...] = (1, 3, 5), note: str | None = None,
+                    xlabel: str = "Years since the business started", ylabel: str = "Still operating") -> Path:
     """KM curves per segment. `segments` maps segment id → (display name, colour)."""
     fig = plt.figure(figsize=FIGSIZE, dpi=DPI)
     ax = fig.add_axes((0.10, 0.17, 0.66, 0.58))
@@ -143,7 +157,7 @@ def km_curves_chart(curves: pd.DataFrame, segments: dict[str, tuple[str, str]], 
             ax.plot([h], [v], "o", color=color, markersize=9, markeredgecolor="white", markeredgewidth=2, zorder=4)
             ax.text(h + 0.15, v + 2.2, f"{v:.0f}%", fontsize=15, fontweight="bold", color=TEXT, zorder=5)
         last = c.iloc[-1]
-        ax.text(last["t_years"] + 0.2, last["surv"] * 100, textwrap.fill(name, 14), color=TEXT, fontsize=15,
+        ax.text(last["t_years"] + 0.2, last["surv"] * 100, textwrap.fill(name, 14, break_long_words=False), color=TEXT, fontsize=15,
                 va="center", fontweight="bold", linespacing=1.1)
     ax.set_ylim(0, 102)
     ax.set_yticks(range(0, 101, 25), [f"{v}%" for v in range(0, 101, 25)], fontsize=14)
@@ -151,8 +165,8 @@ def km_curves_chart(curves: pd.DataFrame, segments: dict[str, tuple[str, str]], 
     ax.set_xlim(0, tmax)
     ticks = list(range(0, int(tmax) + 1))
     ax.set_xticks(ticks, [str(t) for t in ticks], fontsize=14)
-    ax.set_xlabel("Years since the business started", fontsize=15, labelpad=10)
-    ax.set_ylabel("Still operating", fontsize=15)
+    ax.set_xlabel(xlabel, fontsize=15, labelpad=10)
+    ax.set_ylabel(ylabel, fontsize=15)
     ax.legend(loc="lower left", frameon=False, fontsize=14)
     _style_axes(ax, "y")
     _frame(fig, title, subtitle, source, note)

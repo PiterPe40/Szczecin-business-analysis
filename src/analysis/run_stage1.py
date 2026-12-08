@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -17,6 +18,7 @@ from src.analysis import sensitivity
 from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durations, survival_table
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
+from src.viz import labels
 from src.viz.survival_charts import BLUE, ORANGE, cohort_trend_chart, km_curves_chart, survival_bar_chart
 
 log = logging.getLogger("stage1")
@@ -28,52 +30,64 @@ def division_labels(df: pd.DataFrame) -> dict:
     return {d: f"{d} {PKD2025_DIVISION_NAMES_EN.get(d, '')}".strip() for d in divisions}
 
 
-def render_charts(results: dict, snapshot: str, base: SurvivalParams) -> None:
-    """Stage 1 post charts: one thesis each. Titles are built from the numbers so they never go stale."""
-    src = (f"Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. "
-           "Kaplan–Meier estimate; a business counts as operating until it is closed in the registry "
-           "(suspended = still registered). Industries: PKD 2025, older codes mapped with the official GUS key.")
+def chart_path(name: str, snapshot: str, lang: str) -> Path:
+    """outputs/charts/<name>_<snapshot>_<lang>.png"""
+    return config.CHARTS_DIR / f"{name}_{snapshot}_{lang}.png"
+
+
+def render_charts(results: dict, snapshot: str, base: SurvivalParams, langs: tuple[str, ...] = labels.LANGS) -> list[Path]:
+    """Stage 1 post charts, one thesis each, in every requested language (labels from src/viz/labels.py).
+
+    Titles are built from the numbers so they never go stale.
+    """
     y0, y1 = base.date_range[0][:4], base.date_range[1][:4]
-    out = config.CHARTS_DIR
-
-    # 1 — ranking by industry after 5 years
     div = results["survival_by_division"]
-    survival_bar_chart(
-        div, horizon=5, out_path=out / f"01_survival_5y_by_industry_{snapshot}.png",
-        title="Accountants and doctors last. Shops, transport and restaurants churn.",
-        subtitle=(f"Share of Szczecin sole proprietorships still operating 5 years after start, "
-                  f"15 largest industries, businesses started {y0}–{y1}"),
-        source=src,
-        note=("Finance & insurance auxiliaries are pulled down by insurance-agent registrations "
-              "(see the agent chart)."),
-    )
-
-    # 2 — cohort trend: year 1 flat, years 2–3 easier
     c1, c3 = results["cohort_survival_1y"], results["cohort_survival_3y"]
-    cohort_trend_chart(
-        c1, c3, out / f"02_survival_trend_by_cohort_{snapshot}.png",
-        title=(f"The 2014–2017 slump is over: {c3.share_alive.iloc[-1]:.0%} of new businesses "
-               f"now survive 3 years"),
-        subtitle="Share of Szczecin sole proprietorships still operating 1 and 3 years after start, by start year",
-        source=src + " Only start years fully observable for the horizon are shown.",
-    )
-
-    # 3 — insurance agents vs everyone else
     curves = results["km_curves_agents_6629"]
     split = results["sens_all_agents_6629"].set_index("segment")
     med = split.loc["with_6629Z", "median_survival_years"]
-    km_curves_chart(
-        curves,
-        {"without_6629Z": ("All other businesses", BLUE), "with_6629Z": ("Insurance agents", ORANGE)},
-        out / f"03_insurance_agents_km_{snapshot}.png",
-        title=f"Half of insurance-agent businesses close within {med:.0f} years.",
-        subtitle=(f"Szczecin sole proprietorships declaring PKD 66.29 (insurance & pension auxiliary activities, "
-                  f"n = {int(split.loc['with_6629Z', 'n']):,}) vs all others, started {y0}–{y1}"),
-        source=src + " Shaded band: 95% confidence interval.",
-    )
+    h = 5
+    written = []
+    for lang in langs:
+        T = lambda key, **kw: labels.text(key, lang, **kw)  # noqa: E731
+        src = T("source", snapshot=labels.fmt_date(snapshot, lang))
+
+        # 1 — ranking by industry after 5 years
+        written.append(survival_bar_chart(
+            div, horizon=h, out_path=chart_path("01_survival_5y_by_industry", snapshot, lang),
+            title=T("c1_title"),
+            subtitle=T("c1_subtitle", h=h, years_count=labels.years_word(h, lang, "count"), y0=y0, y1=y1),
+            source=src, note=T("c1_note"),
+            labels=labels.division_labels(div["group"].astype(str), lang),
+            xlabel=T("c1_xlabel", h=h, years=labels.years_word(h, lang, "after")),
+            avg_label=T("c1_avg", v="{v}"),
+        ))
+
+        # 2 — cohort trend: the 2014–2017 dip
+        written.append(cohort_trend_chart(
+            c1, c3, chart_path("02_survival_trend_by_cohort", snapshot, lang),
+            title=T("c2_title", v=labels.fmt_pct(c3.share_alive.iloc[-1])),
+            subtitle=T("c2_subtitle"),
+            source=src + T("c2_source_extra"),
+            series_names=(T("c2_series_1"), T("c2_series_3")),
+            xlabel=T("c2_xlabel"),
+        ))
+
+        # 3 — insurance agents vs everyone else
+        written.append(km_curves_chart(
+            curves,
+            {"without_6629Z": (T("c3_others"), BLUE), "with_6629Z": (T("c3_agents"), ORANGE)},
+            chart_path("03_insurance_agents_km", snapshot, lang),
+            title=T("c3_title", m=f"{med:.0f}"),
+            subtitle=T("c3_subtitle", n=labels.fmt_int(split.loc["with_6629Z", "n"], lang), y0=y0, y1=y1),
+            source=src + T("c3_source_extra"),
+            xlabel=T("c3_xlabel"), ylabel=T("c3_ylabel"),
+        ))
+    return written
 
 
-def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None:
+def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True,
+        langs: tuple[str, ...] = labels.LANGS) -> None:
     interim = ceidg_clean.run(snapshot, area_slug)  # cheap; always rebuild so outputs match raw data
     firms = pd.read_parquet(interim)
     unmapped = firms["pkd_main"].notna() & firms["pkd2025_main"].isna()
@@ -129,7 +143,7 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
     con.close()
 
     if charts:
-        render_charts(results, snapshot, base)
+        render_charts(results, snapshot, base, langs)
         log.info("charts written to %s", config.CHARTS_DIR)
 
     overall = results["survival_by_section"].query("group == 'ALL'").iloc[0]
@@ -144,9 +158,12 @@ def main() -> None:
     ap.add_argument("--snapshot", required=True)
     ap.add_argument("--area-slug", default="szczecin")
     ap.add_argument("--no-charts", action="store_true")
+    ap.add_argument("--lang", choices=["pl", "en", "both"], default="both",
+                    help="chart language(s); files get a _pl / _en suffix")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    run(args.snapshot, args.area_slug, charts=not args.no_charts)
+    langs = labels.LANGS if args.lang == "both" else (args.lang,)
+    run(args.snapshot, args.area_slug, charts=not args.no_charts, langs=langs)
 
 
 if __name__ == "__main__":
