@@ -42,6 +42,9 @@ Lista rzeczy, których nie wiemy albo które mogą zniekształcać wnioski. Mate
     dla 2024–2025.
 17. **Spadek liczby rejestracji w próbie** (z ~4,1 do ~2,3 tys./rok) niezweryfikowany ze statystyką GUS
     nowych rejestracji dla Szczecina — do sprawdzenia w etapie 2 (BDL).
+18. **PKD główne nie zawsze opisuje model biznesu.** Agenci sieci sprzedaży ubezpieczeń/finansów
+    (kod dodatkowy 66.29.Z) rejestrują się też pod 63.99.Z, 73.20.Z, 82.19.Z. To 974 firmy (2,3% próby)
+    o S(5) = 40%, z medianą życia ~2,8 roku — zaniżają wyniki działów 63 i 66. Szczegóły: `pkd_mapping.md`.
 
 ## Zweryfikowane po pełnym pobraniu (snapshot 2026-12-07)
 

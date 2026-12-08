@@ -99,6 +99,12 @@ Udział firm działających po h latach (pełne kohorty, bez estymacji), kohorty
 - **Konsekwencja dla wyników:** średnia z lat 2012–2025 zaniża S(3)/S(5) dla firm zakładanych dziś.
   W postach podajemy wynik główny, a jako „dzisiejszą” perspektywę — wariant od 2018 / ostatnie kohorty.
 
+### (3) Dział 63 i agenci (kod dodatkowy 66.29.Z)
+
+Najsłabszy dział 63 nie jest artefaktem klucza PKD — ciągnie go w dół 40 wpisów agentów
+(63.99.Z + 66.29.Z, S(5) = 2,5%). Bez nich S(5) = 53,7%. W całej próbie firmy z 66.29.Z: S(5) = 40,4%
+vs 64,4%. Klasyfikacja zostaje po PKD głównym; szczegóły w `pkd_mapping.md`.
+
 ## Odtworzenie
 
 ```

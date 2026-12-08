@@ -63,6 +63,9 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
     trends = sensitivity.cohort_trends(firms, snapshot, div, top10, horizons=(1, 3), labels=div_labels)
     results["sens_cohort_trend_top10_divisions"] = trends
     results["sens_cohort_trend_summary"] = sensitivity.trend_summary(trends)
+    # Division 63 is dragged down by insurance/financial agents (secondary 66.29.Z); see pkd_mapping.md
+    results["sens_div63_agents_6629"] = sensitivity.secondary_code_split(firms, snapshot, div, "6629Z", pkd_codes=["63"])
+    results["sens_all_agents_6629"] = sensitivity.secondary_code_split(firms, snapshot, div, "6629Z")
     for name in ("sens_pkd2007_only_by_division", "sens_from2018_by_division"):
         t = results[name]
         flag = [c for c in t.columns if c.startswith("flag_")][0]

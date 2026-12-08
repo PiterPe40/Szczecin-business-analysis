@@ -226,3 +226,17 @@ def test_sensitivity_pkd_year_and_recent_window():
     assert t15["n"] == 10 and t15["share_alive"] == pytest.approx(0.6)
     summary = sensitivity.trend_summary(trends)
     assert set(summary["horizon_years"]) == {1, 3}
+
+
+def test_secondary_code_split():
+    from src.analysis import sensitivity
+
+    recs = [firm(i, "2015-01-01", "2015-07-01", "WYKRESLONY") for i in range(3)]
+    recs += [firm(i, "2015-01-01") for i in range(3, 6)]
+    df = api_df(recs)
+    # the fixture declares 4791Z as a secondary code for every firm
+    # 3 closed + 1 alive declare 66.29.Z as well
+    df.loc[df.index[:4], "pkd_all"] = df.loc[df.index[:4], "pkd_all"].map(lambda a: list(a) + ["6629Z"])
+    out = sensitivity.secondary_code_split(df, SNAP, SurvivalParams(min_n=1), "66.29.Z").set_index("segment")
+    assert out.loc["all", "n"] == 6 and out.loc["with_6629Z", "surv_1y"] == pytest.approx(0.25)
+    assert out.loc["without_6629Z", "surv_1y"] == pytest.approx(1.0)

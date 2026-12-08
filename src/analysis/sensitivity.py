@@ -89,3 +89,22 @@ def trend_summary(trends: pd.DataFrame, early: tuple[int, int] = (2012, 2017), l
     wide["early_cohorts"] = f"{early[0]}–{early[1]}"
     wide["late_cohorts"] = f"{late_from}+"
     return wide
+
+
+def secondary_code_split(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code: str,
+                         pkd_codes: list[str] | None = None) -> pd.DataFrame:
+    """Survival of a segment split by whether `code` appears among the declared PKD codes (pkd_all).
+
+    Used to show that a division's result is driven by a sub-population, e.g. division 63 vs records
+    that also declare 66.29.Z (insurance / financial agents). `code` is matched in both PKD versions
+    as stored in pkd_all (original codes).
+    """
+    code = code.replace(".", "")
+    has = firms["pkd_all"].map(lambda a: a is not None and code in list(a))
+    p = replace(base, pkd_codes=pkd_codes, group_col=base.group_col)
+    rows = []
+    for name, sub in [("all", firms), (f"with_{code}", firms[has]), (f"without_{code}", firms[~has])]:
+        t = survival_table(prepare_durations(sub, snapshot, p), p)
+        r = t[t["group"] == "ALL"].iloc[0].to_dict()
+        rows.append({"segment": name, "pkd_codes": ",".join(pkd_codes or []), "secondary_code": code, **r})
+    return pd.DataFrame(rows).drop(columns=["group", "group_col"])

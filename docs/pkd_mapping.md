@@ -45,3 +45,21 @@ zapisano” porównywałaby żywe firmy z jednej klasyfikacji z martwymi z drugi
 
 Pokrycie na danych Szczecina (raport z 2026-12-06): 40 434 z 40 435 rekordów z PKD zmapowane.
 Testy parsera i mapowania: `tests/test_pipeline.py`.
+
+## Dział 63 — sprawdzone 2026-12-08: to nie błąd mapowania
+
+Dział 63 (PKD 2025: infrastruktura obliczeniowa, przetwarzanie danych, hosting i pozostałe usługi
+informacyjne) miał najniższą przeżywalność: S(5) = 41,0% (n = 164).
+
+- Mapowanie jest poprawne: do 63 trafiają tylko 63.11.Z → 63.10.D i
+  63.99.Z → 63.92.Z (wiersze „TAK” klucza GUS), plus firmy, które same podały PKD 2025.
+- Przyczyną jest **subpopulacja agentów**: 40 wpisów (24% działu) z głównym 63.99.Z i dodatkowym
+  **66.29.Z** (działalność wspomagająca ubezpieczenia i fundusze emerytalne), głównie kohorty 2021–2023.
+  S(1) = 45%, S(3) = 5%, S(5) = 2,5%; mediana czasu do zamknięcia ≈ 12 miesięcy, zamknięcia z
+  `dataZakonczenia` (dobrowolne). Wzorzec typowy dla sieci sprzedaży, które wymagają od współpracowników
+  założenia JDG. Bez nich dział 63 ma S(5) = 53,7% (n = 124).
+- Ten sam kod dodatkowy w całej próbie: 974 firmy, S(5) = 40,4% vs 64,4% dla reszty, mediana 2,8 roku.
+  Najwięcej w działach 66, 73, 82, 64 — tłumaczy to też słaby wynik działu 66.
+- Decyzja: **klasyfikacja zostaje po PKD głównym** (tak deklaruje przedsiębiorca). Wyniki działów 63 i 66
+  opisujemy z tym zastrzeżeniem. Odtworzenie: `stage1_sens_div63_agents_6629`, `stage1_sens_all_agents_6629`
+  (`sensitivity.secondary_code_split`).

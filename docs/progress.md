@@ -51,6 +51,6 @@ Zrobione:
 - Testy: 10/10.
 
 Następne kroki:
-1. Przejrzeć wykresy `outputs/charts/01_survival_*` i dział 63 (podejrzanie niska przeżywalność — sprawdzić mapowanie).
+1. ~~Dział 63~~ — sprawdzone: nie błąd mapowania, tylko agenci z kodem 66.29.Z (`pkd_mapping.md`). Przejrzeć wykresy `outputs/charts/01_survival_*`.
 2. Wybór 1–3 tez (kandydaci: „pierwszy rok bez zmian, lata 2–3 łagodniejsze”; najsłabsze/najmocniejsze działy;
-   różnica aktywne vs zawieszone) → wykresy finalne → szkice postów.
+   różnica aktywne vs zawieszone; „JDG agenta żyje ~1 rok”) → wykresy finalne → szkice postów.
