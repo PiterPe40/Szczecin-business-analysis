@@ -54,3 +54,11 @@ Następne kroki:
 1. ~~Dział 63~~ — sprawdzone: nie błąd mapowania, tylko agenci z kodem 66.29.Z (`pkd_mapping.md`). Przejrzeć wykresy `outputs/charts/01_survival_*`.
 2. Wybór 1–3 tez (kandydaci: „pierwszy rok bez zmian, lata 2–3 łagodniejsze”; najsłabsze/najmocniejsze działy;
    różnica aktywne vs zawieszone; „JDG agenta żyje ~1 rok”) → wykresy finalne → szkice postów.
+
+## 2026-12-08 (cd.) — wykresy etapu 1
+
+- Nowe wykresy (`outputs/charts/`, 1080×1350, generowane przez `run_stage1` → `render_charts`):
+  `01_survival_5y_by_industry`, `02_survival_trend_by_cohort`, `03_insurance_agents_km`.
+  Tytuły = teza, liczby w tytułach liczone z danych. Stare `01_survival_{1,3,5}y_by_division` usunięte.
+- Korekta tezy o trendzie: to dołek kohort 2014–2017, a nie stała poprawa (`methodology_stage1.md`).
+- Następny krok: szkice postów PL+EN w `outputs/posts/` do tych trzech wykresów.

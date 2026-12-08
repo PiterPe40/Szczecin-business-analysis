@@ -126,3 +126,22 @@ def cohort_survival(prepared: pd.DataFrame, snapshot_date: str | pd.Timestamp, h
         .assign(share_alive=lambda x: x["alive"] / x["n"], horizon_years=horizon)
         .reset_index()
     )
+
+
+def km_curve(prepared: pd.DataFrame, max_years: float = 10, step: float = 0.25) -> pd.DataFrame:
+    """KM survival function on a regular grid (for line charts), with 95% CI; NaN beyond the data."""
+    kmf = KaplanMeierFitter()
+    kmf.fit(prepared["duration_years"], prepared["event"])
+    grid = np.arange(0, max_years + step / 2, step)
+    ci = kmf.confidence_interval_survival_function_
+    max_t = float(prepared["duration_years"].max())
+    idx = np.clip(ci.index.searchsorted(grid, side="right") - 1, 0, len(ci) - 1)
+    out = pd.DataFrame({
+        "t_years": grid,
+        "surv": kmf.predict(grid).to_numpy(),
+        "lo": ci.iloc[idx, 0].to_numpy(),
+        "hi": ci.iloc[idx, 1].to_numpy(),
+        "at_risk": [(prepared["duration_years"] >= g).sum() for g in grid],
+    })
+    out.loc[out["t_years"] > max_t, ["surv", "lo", "hi"]] = np.nan
+    return out

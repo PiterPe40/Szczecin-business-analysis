@@ -108,3 +108,18 @@ def secondary_code_split(firms: pd.DataFrame, snapshot: str, base: SurvivalParam
         r = t[t["group"] == "ALL"].iloc[0].to_dict()
         rows.append({"segment": name, "pkd_codes": ",".join(pkd_codes or []), "secondary_code": code, **r})
     return pd.DataFrame(rows).drop(columns=["group", "group_col"])
+
+
+def km_curves_by_secondary_code(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code: str,
+                                max_years: float = 10) -> pd.DataFrame:
+    """KM curves (long format) for records with / without `code` among declared PKD codes."""
+    from src.analysis.survival import km_curve
+
+    code = code.replace(".", "")
+    has = firms["pkd_all"].map(lambda a: a is not None and code in list(a))
+    parts = []
+    for name, sub in [(f"with_{code}", firms[has]), (f"without_{code}", firms[~has])]:
+        c = km_curve(prepare_durations(sub, snapshot, base), max_years=max_years)
+        c.insert(0, "segment", name)
+        parts.append(c)
+    return pd.concat(parts, ignore_index=True)

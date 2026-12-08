@@ -17,7 +17,7 @@ from src.analysis import sensitivity
 from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durations, survival_table
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
-from src.viz.survival_charts import survival_bar_chart
+from src.viz.survival_charts import BLUE, ORANGE, cohort_trend_chart, km_curves_chart, survival_bar_chart
 
 log = logging.getLogger("stage1")
 
@@ -26,6 +26,51 @@ def division_labels(df: pd.DataFrame) -> dict:
     """English chart label per PKD 2025 division, e.g. '56 Food & beverage service'."""
     divisions = df["pkd2025_division"].dropna().unique()
     return {d: f"{d} {PKD2025_DIVISION_NAMES_EN.get(d, '')}".strip() for d in divisions}
+
+
+def render_charts(results: dict, snapshot: str, base: SurvivalParams) -> None:
+    """Stage 1 post charts: one thesis each. Titles are built from the numbers so they never go stale."""
+    src = (f"Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. "
+           "Kaplan–Meier estimate; a business counts as operating until it is closed in the registry "
+           "(suspended = still registered). Industries: PKD 2025, older codes mapped with the official GUS key.")
+    y0, y1 = base.date_range[0][:4], base.date_range[1][:4]
+    out = config.CHARTS_DIR
+
+    # 1 — ranking by industry after 5 years
+    div = results["survival_by_division"]
+    survival_bar_chart(
+        div, horizon=5, out_path=out / f"01_survival_5y_by_industry_{snapshot}.png",
+        title="Accountants and doctors last. Shops, transport and restaurants churn.",
+        subtitle=(f"Share of Szczecin sole proprietorships still operating 5 years after start, "
+                  f"15 largest industries, businesses started {y0}–{y1}"),
+        source=src,
+        note=("Finance & insurance auxiliaries are pulled down by insurance-agent registrations "
+              "(see the agent chart)."),
+    )
+
+    # 2 — cohort trend: year 1 flat, years 2–3 easier
+    c1, c3 = results["cohort_survival_1y"], results["cohort_survival_3y"]
+    cohort_trend_chart(
+        c1, c3, out / f"02_survival_trend_by_cohort_{snapshot}.png",
+        title=(f"The 2014–2017 slump is over: {c3.share_alive.iloc[-1]:.0%} of new businesses "
+               f"now survive 3 years"),
+        subtitle="Share of Szczecin sole proprietorships still operating 1 and 3 years after start, by start year",
+        source=src + " Only start years fully observable for the horizon are shown.",
+    )
+
+    # 3 — insurance agents vs everyone else
+    curves = results["km_curves_agents_6629"]
+    split = results["sens_all_agents_6629"].set_index("segment")
+    med = split.loc["with_6629Z", "median_survival_years"]
+    km_curves_chart(
+        curves,
+        {"without_6629Z": ("All other businesses", BLUE), "with_6629Z": ("Insurance agents", ORANGE)},
+        out / f"03_insurance_agents_km_{snapshot}.png",
+        title=f"Half of insurance-agent businesses close within {med:.0f} years.",
+        subtitle=(f"Szczecin sole proprietorships declaring PKD 66.29 (insurance & pension auxiliary activities, "
+                  f"n = {int(split.loc['with_6629Z', 'n']):,}) vs all others, started {y0}–{y1}"),
+        source=src + " Shaded band: 95% confidence interval.",
+    )
 
 
 def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None:
@@ -71,6 +116,8 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
         flag = [c for c in t.columns if c.startswith("flag_")][0]
         log.info("%s: %s of %s reliable divisions flagged (%s)", name, int(t[flag].sum()), int(t["reliable"].sum()) - 1, flag)
 
+    results["km_curves_agents_6629"] = sensitivity.km_curves_by_secondary_code(firms, snapshot, base, "6629Z")
+
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(config.DUCKDB_PATH))
     for name, table in results.items():
@@ -81,16 +128,7 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
     con.close()
 
     if charts:
-        source = f"Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. Kaplan–Meier estimate. Industries: PKD 2025 (PKD 2007 codes mapped with the official GUS key)."
-        for h in base.horizons:
-            survival_bar_chart(
-                results["survival_by_division"],
-                horizon=h,
-                out_path=config.CHARTS_DIR / f"01_survival_{h}y_by_division_{snapshot}.png",
-                title=f"How many Szczecin businesses survive {h} year{'s' if h > 1 else ''}?",
-                subtitle=f"Sole proprietorships started {base.date_range[0][:4]}–{base.date_range[1][:4]}, 15 largest industries (PKD 2025 division)",
-                source=source,
-            )
+        render_charts(results, snapshot, base)
         log.info("charts written to %s", config.CHARTS_DIR)
 
     overall = results["survival_by_section"].query("group == 'ALL'").iloc[0]

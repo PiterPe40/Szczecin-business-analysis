@@ -96,6 +96,12 @@ Udział firm działających po h latach (pełne kohorty, bez estymacji), kohorty
   ulga na start / Mały ZUS / Mały ZUS Plus obniżają koszt przetrwania lat 2–3; tarcze COVID
   2020–2021 wymagały utrzymania działalności. W tym samym czasie liczba nowych JDG w próbie spada
   z ~4,1 tys./rok (2014–2017) do ~2,2–2,6 tys./rok (2019+), co jest spójne z hipotezą selekcji.
+- **Doprecyzowanie (wykres `02_survival_trend_by_cohort`):** to nie jest trend „dekada temu gorzej, dziś
+  lepiej”, tylko **dołek kohort 2014–2017**. Wszystkie firmy, S(3): 2012–2013 ≈ 80%, 2014–2017 68–71%,
+  2021–2023 80–81%. S(1) ma płytszy dołek w 2016–2017 (86% wobec 91–94%). Porównanie „2012–2017 vs
+  2018+” w tabeli wyżej uśrednia dołek z dobrymi latami 2012–2013. Przyczyna dołka nieustalona —
+  kandydaci: fala rejestracji 2014–2017 (~4 tys./rok, najwięcej w próbie), zmiany ZUS/podatkowe,
+  jakość wykreśleń z urzędu.
 - **Konsekwencja dla wyników:** średnia z lat 2012–2025 zaniża S(3)/S(5) dla firm zakładanych dziś.
   W postach podajemy wynik główny, a jako „dzisiejszą” perspektywę — wariant od 2018 / ostatnie kohorty.
 
