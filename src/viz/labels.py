@@ -160,7 +160,7 @@ TEXT: dict[str, dict[str, str]] = {
     # chart 1 — ranking by industry
     "c1_title": {
         "en": "Accountants and doctors last. Shops, transport and restaurants churn.",
-        "pl": "Księgowi i lekarze trwają. Sklepy, transport i gastronomia rotują.",
+        "pl": "Księgowi i lekarze trwają. Sklepy, transport i gastronomia szybko znikają.",
     },
     "c1_subtitle": {
         "en": ("Share of Szczecin sole proprietorships still operating {h} {years_count} after start, "

@@ -28,7 +28,7 @@ A na drugim końcu:
 • handel detaliczny — 54%
 • usługi wspomagające finanse i ubezpieczenia — 42% (tu kryje się ciekawy wzorzec, napiszę o nim osobno)
 
-Moja interpretacja: najdłużej żyją firmy oparte na kwalifikacjach. Uprawnienia i wiedza podnoszą próg wejścia, klient wraca, a koszty stałe są niskie. Najszybciej rotują branże z niskim progiem wejścia i wysokimi kosztami: lokal, towar, flota.
+Moja interpretacja: najdłużej żyją firmy oparte na kwalifikacjach. Uprawnienia i wiedza podnoszą próg wejścia, klient wraca, a koszty stałe są niskie. Najszybciej znikają firmy z branż o niskim progu wejścia i wysokich kosztach: lokal, towar, flota.
 
 Trzy zastrzeżenia, bo dane z rejestru mają swoje granice:
 1. „Przeżycie” oznacza, że firma wciąż jest w rejestrze. Zamknięcie nie zawsze jest porażką: czasem to przejście na etat, do spółki albo na emeryturę.
