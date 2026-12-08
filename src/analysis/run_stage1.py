@@ -13,6 +13,7 @@ import duckdb
 import pandas as pd
 
 from src import config
+from src.analysis import sensitivity
 from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durations, survival_table
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
@@ -52,6 +53,20 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True) -> None
     results["cohort_survival_1y"] = cohort_survival(prepared, snapshot, 1)
     results["cohort_survival_3y"] = cohort_survival(prepared, snapshot, 3)
     results["cohort_survival_5y"] = cohort_survival(prepared, snapshot, 5)
+
+    # Sensitivity analyses (docs/methodology_stage1.md)
+    div = SurvivalParams(group_col="pkd2025_division")
+    div_labels = division_labels(firms)
+    results["sens_pkd2007_only_by_division"] = sensitivity.pkd2007_only_comparison(firms, snapshot, div, div_labels)
+    results["sens_from2018_by_division"] = sensitivity.recent_window_comparison(firms, snapshot, div, div_labels, start="2018-01-01")
+    top10 = sensitivity.top_groups(firms, snapshot, div, k=10)
+    trends = sensitivity.cohort_trends(firms, snapshot, div, top10, horizons=(1, 3), labels=div_labels)
+    results["sens_cohort_trend_top10_divisions"] = trends
+    results["sens_cohort_trend_summary"] = sensitivity.trend_summary(trends)
+    for name in ("sens_pkd2007_only_by_division", "sens_from2018_by_division"):
+        t = results[name]
+        flag = [c for c in t.columns if c.startswith("flag_")][0]
+        log.info("%s: %s of %s reliable divisions flagged (%s)", name, int(t[flag].sum()), int(t["reliable"].sum()) - 1, flag)
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(config.DUCKDB_PATH))

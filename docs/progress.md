@@ -9,7 +9,7 @@ Zrobione:
 - Zweryfikowana dokumentacja API CEIDG v3 → `docs/data_sources.md`, spec w `docs/reference/`.
 - `src/ingest/http_client.py` — wspólny klient: limit zapytań, retry z backoffem, cache na dysku.
 - `src/ingest/ceidg.py` — pobieranie listy (okna lat po dacie rozpoczęcia) + szczegółów (batch `ids`), wznawialne.
-- `src/transform/ceidg_clean.py` — anonimizacja i spłaszczenie do Parquet.
+- `src/transform/ceidg_clean.py` — pseudonimizacja i spłaszczenie do Parquet.
 - `src/analysis/survival.py` — Kaplan–Meier S(1/3/5) parametryzowany (`pkd_codes`, `date_range`, `group_col`).
 - `src/analysis/run_stage1.py` — cały etap jednym poleceniem, wyniki do Parquet + widoki DuckDB, wykresy.
 - Testy na danych syntetycznych (`tests/`), 7/7 przechodzi.
@@ -38,3 +38,19 @@ Następne kroki:
    (KM vs kohorty, wariant z zawieszeniem, punkty „do zweryfikowania” w `limitations.md`).
 3. Wybór 1–3 tez → wykresy finalne → 2–4 szkice postów PL+EN w `outputs/posts/`.
 4. Domknąć definition of done etapu 1 w `CLAUDE.md`.
+
+## 2026-12-08 — pełne dane, pierwsze wyniki, analizy wrażliwości
+
+Zrobione:
+- Pobieranie zakończone (wznowione po zerwaniu połączenia w nocy): 18 390 wykreślonych + raport żyjących
+  z 2026-12-07 (41 459). `details_missing = 0`. Tabela interim: 59 814 wpisów.
+- `run_stage1`: S(1/3/5) = 90,7 / 75,3 / 63,8% (n = 43 275, start 2012–2025).
+- Nowe analizy wrażliwości (`src/analysis/sensitivity.py`): tylko PKD 2007 per dział; okno od 2018;
+  trend kohort S(1)/S(3) dla 10 największych działów. Wnioski: `methodology_stage1.md`, `limitations.md` pkt 14–17.
+- `firm_key` opisany jako pseudonimowy (nieodwracalność nie jest gwarantowana).
+- Testy: 10/10.
+
+Następne kroki:
+1. Przejrzeć wykresy `outputs/charts/01_survival_*` i dział 63 (podejrzanie niska przeżywalność — sprawdzić mapowanie).
+2. Wybór 1–3 tez (kandydaci: „pierwszy rok bez zmian, lata 2–3 łagodniejsze”; najsłabsze/najmocniejsze działy;
+   różnica aktywne vs zawieszone) → wykresy finalne → szkice postów.

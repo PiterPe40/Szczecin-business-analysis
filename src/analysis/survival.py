@@ -31,6 +31,7 @@ class SurvivalParams:
     area_only: bool = True  # keep only records whose TERC matches the study area
     suspension_as_exit: bool = False  # sensitivity: treat a current suspension as the end of the business
     min_n: int = 100  # groups smaller than this are reported but flagged as unreliable
+    pkd_year: int | None = None  # sensitivity: keep only records whose main PKD was declared in this version (2007/2025)
 
 
 def prepare_durations(df: pd.DataFrame, snapshot_date: str | pd.Timestamp, p: SurvivalParams) -> pd.DataFrame:
@@ -46,6 +47,8 @@ def prepare_durations(df: pd.DataFrame, snapshot_date: str | pd.Timestamp, p: Su
     if p.pkd_codes:
         prefixes = tuple(str(c).replace(".", "") for c in p.pkd_codes)
         d = d[d["pkd2025_main"].fillna("").str.startswith(prefixes)]
+    if p.pkd_year is not None:
+        d = d[pd.to_numeric(d["pkd_year"], errors="coerce") == p.pkd_year]
 
     end = d["end_date"]
     if p.suspension_as_exit and "suspension_date" in d:

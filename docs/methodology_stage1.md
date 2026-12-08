@@ -44,6 +44,61 @@ uśpionych.
 - Kontrola krzyżowa: prosta przeżywalność kohort (`cohort_survival`) — dla roczników, które
   można obserwować pełne h lat, odsetek wciąż działających. Powinna być zgodna z KM.
 
+## Analizy wrażliwości (snapshot 2026-12-07)
+
+Liczone w `src/analysis/sensitivity.py`, uruchamiane przez `run_stage1`. Wyniki:
+`data/processed/sens_*_szczecin_<data>.parquet` (widoki `stage1_sens_*`). Flaga: różnica S(5)
+większa niż 5 p.p., tylko gdy obie grupy mają `n >= 100`.
+
+Wynik główny (start 2012–2025, n = 43 275): **S(1) = 90,7%, S(3) = 75,3%, S(5) = 63,8%**;
+z zawieszeniem jako wyjściem: 87,5% / 67,2% / 52,6%.
+
+### (1) Tylko firmy z PKD 2007 (`pkd_year=2007`)
+
+- Próba: 29 985 firm (69% wszystkich). Ale to **94% wykreślonych i tylko ~50% żyjących** —
+  żyjące firmy przechodzą na PKD 2025 przy aktualizacji wpisu, zamknięte nigdy.
+- S(5) ogółem spada o **11,0 p.p.** (63,8% → 52,9%); per dział mediana −10,0 p.p. (IQR −12,3 do −8,1),
+  zakres −18,1 (55 Zakwaterowanie) do +0,2 p.p. Flaga > 5 p.p.: **37 z 38** wiarygodnych działów.
+- Ranking działów prawie się nie zmienia (Spearman ρ = 0,95; te same dwa najsłabsze działy: 63 i 66).
+- **Wniosek:** różnica to niemal jednolite przesunięcie wynikające z selekcji na wynik (kto żyje,
+  ten ma PKD 2025), a nie z błędów klucza PKD 2007→2025. Wariant „tylko PKD 2007” jest obciążony
+  w dół i **nie nadaje się jako wynik**; potwierdza za to, że ujednolicenie do PKD 2025 i analiza na
+  pełnej próbie są konieczne. Ponieważ ranking jest stabilny, wnioski porównawcze („dział X przeżywa
+  gorzej niż Y”) są odporne na wybór wersji PKD.
+
+### (2a) Okno od 2018 (`date_range=("2018-01-01", "2025-12-31")`)
+
+- Próba: 20 431 firm. S(1) bez zmian (90,9% vs 90,7%), S(5) wyższe o **+7,5 p.p.** (71,3%);
+  per dział mediana +7,0 p.p. Flaga > 5 p.p.: 23 z 32 wiarygodnych działów. Ujemne różnice tylko
+  w 53, 63, 73. Ranking stabilny (ρ = 0,95).
+- Uwaga: S(5) dla okna od 2018 opiera się wyłącznie na kohortach 2018–2021.
+
+### (2b) Trend kohort S(1) i S(3), 10 największych działów
+
+Udział firm działających po h latach (pełne kohorty, bez estymacji), kohorty 2012–2017 vs 2018+:
+
+| Dział | ΔS(1) p.p. | ΔS(3) p.p. |
+|---|---|---|
+| 43 Roboty specjalistyczne | +3,6 | **+12,8** |
+| 96 Usługi osobiste | +2,2 | **+12,5** |
+| 85 Edukacja | +0,5 | +8,2 |
+| 68 Nieruchomości | +1,8 | +5,6 |
+| 46 Hurt | −0,3 | +5,4 |
+| 86 Ochrona zdrowia | +0,9 | +4,6 |
+| 49 Transport lądowy | −2,8 | +4,3 |
+| 47 Detal | −0,7 | +4,2 |
+| 62 IT | −2,0 | +2,3 |
+| 69 Prawo i księgowość | +0,9 | −0,1 |
+
+- **Wniosek:** pierwszy rok przeżywa się tak samo jak dekadę temu (±3 p.p.), ale **lata 2–3 są dziś
+  łagodniejsze** — szczególnie w budowlance i usługach osobistych. Hipotezy (niezweryfikowane):
+  od 2018 działalność nierejestrowana zabiera z CEIDG najmniejsze, najbardziej kruche firmy;
+  ulga na start / Mały ZUS / Mały ZUS Plus obniżają koszt przetrwania lat 2–3; tarcze COVID
+  2020–2021 wymagały utrzymania działalności. W tym samym czasie liczba nowych JDG w próbie spada
+  z ~4,1 tys./rok (2014–2017) do ~2,2–2,6 tys./rok (2019+), co jest spójne z hipotezą selekcji.
+- **Konsekwencja dla wyników:** średnia z lat 2012–2025 zaniża S(3)/S(5) dla firm zakładanych dziś.
+  W postach podajemy wynik główny, a jako „dzisiejszą” perspektywę — wariant od 2018 / ostatnie kohorty.
+
 ## Odtworzenie
 
 ```

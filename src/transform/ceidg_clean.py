@@ -1,4 +1,4 @@
-"""Raw CEIDG snapshot → one anonymised interim table of businesses.
+"""Raw CEIDG snapshot → one pseudonymised interim table of businesses.
 
 Two raw inputs (see src/ingest/ceidg.py):
 * reports/zarejestrowane_<woj>_<date>.zip — LIVING businesses (active / suspended / civil-partnership-only)
@@ -7,7 +7,9 @@ Two raw inputs (see src/ingest/ceidg.py):
 Output: data/interim/ceidg_firms_<area>_<snapshot>.parquet, one row per business entry.
 
 Personal data policy (CLAUDE.md): names, NIP/REGON, phone, e-mail, www and company name are dropped.
-NIP/REGON only feed a salted-free SHA-1 `firm_key` used to de-duplicate the two sources. The business
+NIP/REGON only feed `firm_key`, a pseudonymous (not anonymous) key: an unsalted SHA-1 of
+NIP/REGON + start date, used to de-duplicate the two sources. NIP space is small, so the hash can be
+reversed by brute force — treat `firm_key` as personal data and never publish it. The business
 address is kept *locally* (data/ is git-ignored) because stage 3 needs it for geocoding; it must
 never be published at record level.
 """

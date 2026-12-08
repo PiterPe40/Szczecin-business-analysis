@@ -197,3 +197,32 @@ def test_pkd_key_parser_handles_layout_quirks():
     assert primary == {"0141Z": "0141Z", "0142Z": "0142Z", "0128Z": "0128Z", "3030Z": "3031Z"}
     v = validate(df)
     assert not v["codes_without_primary"] and not v["codes_with_multiple_primary"]
+
+
+def test_sensitivity_pkd_year_and_recent_window():
+    from src.analysis import sensitivity
+
+    # 2007-coded: 4 closed + 1 alive (+3 alive from 2019); 2025-coded: 5 alive.
+    recs = [firm(i, "2015-01-01", "2015-07-01", "WYKRESLONY") for i in range(4)]
+    recs += [firm(4, "2015-01-01")]
+    recs += [firm(i, "2015-01-01", code="5611Z", rok="2025") for i in range(5, 10)]
+    # a 2019 cohort, all alive → the only firms in the from-2018 variant
+    recs += [firm(i, "2019-03-01") for i in range(10, 13)]
+    df = api_df(recs)
+    base = SurvivalParams(group_col="pkd2025_division", min_n=1)
+    assert len(prepare_durations(df, SNAP, SurvivalParams(min_n=1, pkd_year=2007))) == 8
+
+    cmp07 = sensitivity.pkd2007_only_comparison(df, SNAP, base)
+    row = cmp07[cmp07.group == "ALL"].iloc[0]
+    assert row["surv_5y"] == pytest.approx(9 / 13)  # 4 closed of 13 at risk (durations measured from start)
+    assert row["surv_5y_pkd2007"] == pytest.approx(4 / 8)  # 4 closed of 8 (5 from 2015 + 3 from 2019)
+    assert bool(row["flag_diff_5y_gt_5pp"])
+
+    recent = sensitivity.recent_window_comparison(df, SNAP, base, start="2018-01-01")
+    assert recent.loc[recent.group == "ALL", "n_from2018"].iat[0] == 3
+
+    trends = sensitivity.cohort_trends(df, SNAP, base, ["56"], horizons=(1, 3))
+    t15 = trends[(trends.start_year == 2015) & (trends.horizon_years == 1)].iloc[0]
+    assert t15["n"] == 10 and t15["share_alive"] == pytest.approx(0.6)
+    summary = sensitivity.trend_summary(trends)
+    assert set(summary["horizon_years"]) == {1, 3}

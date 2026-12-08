@@ -30,8 +30,25 @@ Lista rzeczy, których nie wiemy albo które mogą zniekształcać wnioski. Mate
 13. **~2,5% żyjących firm nie ma PKD głównego** (1 025 z 41 460) — wypadają z analiz branżowych,
     zostają w ogólnej przeżywalności.
 
-## Do zweryfikowania po pełnym pobraniu
+14. **Wersja PKD koreluje z wynikiem.** 94% wykreślonych ma PKD 2007, wśród żyjących tylko ~50%
+    (żyjące aktualizują wpis). Każdy podział „po wersji PKD” jest obciążony — wariant „tylko PKD 2007”
+    zaniża S(5) o ~10 p.p. w niemal każdym dziale. Ranking działów jest jednak stabilny (ρ = 0,95).
+15. **Średnia z 14 lat ≠ dzisiejsze warunki.** Kohorty od 2018 mają S(3) wyższe o 2–13 p.p. (przy
+    podobnym S(1)), a liczba nowych JDG w próbie spada od 2018 r. Przyczyna nieustalona (działalność
+    nierejestrowana, ulgi ZUS, tarcze COVID, a może opóźnione wykreślenia — patrz pkt 16).
+16. **Opóźnione wykreślenia.** 16% wykreślonych (2 957 z 18 390) nie ma `dataZakonczenia` — data końca
+    to data wykreślenia, często z urzędu, z opóźnieniem (90. percentyl różnicy wykreślenie − zakończenie:
+    396 dni). Najnowsze kohorty mogą mieć jeszcze „martwe” firmy niewykreślone → lekkie zawyżenie S(1)–S(3)
+    dla 2024–2025.
+17. **Spadek liczby rejestracji w próbie** (z ~4,1 do ~2,3 tys./rok) niezweryfikowany ze statystyką GUS
+    nowych rejestracji dla Szczecina — do sprawdzenia w etapie 2 (BDL).
 
-- Ile rekordów ma `dataWykreslenia` bez `dataZakonczenia` i odwrotnie.
-- Ile rekordów API odrzuca filtr TERC.
-- Czy rozkład `rokPkd` wśród wykreślonych potwierdza, że to prawie wyłącznie PKD 2007.
+## Zweryfikowane po pełnym pobraniu (snapshot 2026-12-07)
+
+- Data końca: `dataZakonczenia` 15 432, tylko `dataWykreslenia` 2 957, brak obu 1 (z 18 390); 22 rekordy
+  mają `dataZakonczenia` bez `dataWykreslenia`.
+- Filtr TERC odrzuca 9 z 18 390 rekordów API (miasto „Szczecin”, ale TERC spoza gminy).
+- Wykreśleni: PKD 2007 17 307 (94%), PKD 2025 1 083.
+- Filtr raportu `Gmina == "Szczecin"` jest kompletny: 0 rekordów z `Miejscowosc = Szczecin` i inną gminą,
+  0 rekordów Szczecina w raportach wielkopolskim i pomorskim (poza 1).
+- 52 rekordy mają kod PKD niemapowalny na PKD 2025 (wypadają z analiz branżowych).
