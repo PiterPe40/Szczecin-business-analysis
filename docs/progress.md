@@ -66,7 +66,7 @@ Następne kroki:
 ## 2026-12-08 (cd.) — szkice postów etapu 1
 
 - Wykrywanie artefaktów rejestracji (2026-12-11): `src/analysis/anomalies.py`, kryteria i wyniki w `methodology_stage1.md` (4).
-- `outputs/posts/01_przezywalnosc_branz.md`, `02_dolek_2014_2017.md`, `03_klif_12_miesiaca_pkd6629.md` (przepisany 2026-12-11, wykres 04)
+- `outputs/posts/01_przezywalnosc_branz.md`, `02_dolek_2014_2017.md`, `03_klif_12_miesiaca_pkd6629.md` (przepisany 2026-12-11, wykres 04), `04_koniec_preferencyjnego_zus.md` (wykres 05)
   (PL + EN). Na górze każdego pliku komentarz: wykres i tabele, z których pochodzą liczby.
 - Nowa tabela `stage1_sens_pkd6629_closure_timing` (udział zamknięć w 11.–13. miesiącu), aby liczby z posta 03
   wychodziły ze skryptu.

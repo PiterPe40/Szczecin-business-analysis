@@ -216,3 +216,53 @@ def km_curves_chart(curves: pd.DataFrame, segments: dict[str, tuple[str, str]], 
     fig.savefig(out_path)
     plt.close(fig)
     return out_path
+
+
+def hazard_chart(series: dict[str, tuple[pd.DataFrame, str, float]], out_path: Path, title: str, subtitle: str,
+                 source: str, bands: list[tuple[int, int, str, bool]], xlabel: str, ylabel: str,
+                 months: tuple[int, int] = (2, 48), note: str | None = None, decimal_comma: bool = False) -> Path:
+    """Monthly closure hazard by month of life (life tables from anomalies.life_table).
+
+    `series` maps display name → (life table, colour, line width); `bands` = (from, to, label, highlight).
+    """
+    fig = plt.figure(figsize=FIGSIZE, dpi=DPI)
+    ax = fig.add_axes((0.10, 0.17, 0.66, 0.58))
+    lo, hi = months
+    ymax = 0.0
+    ends = []
+    for name, (lt, color, lw) in series.items():
+        t = lt[(lt["month"] >= lo) & (lt["month"] <= hi)]
+        y = t["hazard"] * 100
+        ymax = max(ymax, float(y.max()))
+        ax.plot(t["month"], y, color=color, linewidth=lw, zorder=3, marker="o" if lw > 2 else None,
+                markersize=4 if lw > 2 else 0)
+        ends.append((float(t["month"].iloc[-1]), float(y.iloc[-4:].mean()), name, color))
+    top = ymax * 1.18
+    for a, b, label, strong in bands:
+        ax.axvspan(a - 0.5, b + 0.5, color=ORANGE if strong else MUTED, alpha=0.18 if strong else 0.35,
+                   linewidth=0, zorder=1)
+        ax.text((a + b) / 2, top * 0.985, textwrap.fill(label, 18, break_long_words=False), ha="center", va="top",
+                fontsize=13, color=TEXT if strong else TEXT_2, fontweight="bold" if strong else "normal",
+                linespacing=1.1, zorder=5,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 2, "alpha": 0.85})
+    wrapped = [textwrap.fill(name, 14, break_long_words=False) for _, _, name, _ in ends]
+    line_h = top / 26  # one 15pt text line in data units (axes ~780 px tall)
+    ys = _repel([y for _, y, _, _ in ends], [line_h * (t.count(chr(10)) + 1) + line_h * 0.6 for t in wrapped],
+                lo=0, hi=top)
+    for (x, _, _, color), y, txt in zip(ends, ys, wrapped):
+        ax.text(x + 0.8, y, txt, color=TEXT, fontsize=15,
+                fontweight="bold", va="center", linespacing=1.1, clip_on=False)
+    ax.set_ylim(0, top)
+    ax.set_xlim(lo - 0.5, hi + 0.5)
+    ticks = [t for t in (6, 12, 18, 24, 30, 36, 42, 48) if lo <= t <= hi]
+    ax.set_xticks(ticks, [str(t) for t in ticks], fontsize=14)
+    yt = [v / 2 for v in range(0, int(top * 2) + 1)]
+    ax.set_yticks(yt, [f"{v:.1f}%".replace(".", ",") if decimal_comma else f"{v:.1f}%" for v in yt], fontsize=14)
+    ax.set_xlabel(xlabel, fontsize=15, labelpad=10)
+    ax.set_ylabel(ylabel, fontsize=15)
+    _style_axes(ax, "y")
+    _frame(fig, title, subtitle, source, note)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path)
+    plt.close(fig)
+    return out_path

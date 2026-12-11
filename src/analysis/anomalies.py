@@ -298,3 +298,20 @@ def ranking_comparison(firms: pd.DataFrame, snapshot: str, artefact_mask: pd.Ser
     m["rank_shift"] = m["rank_full"] - m["rank_clean"]  # > 0: moves up after cleaning
     m["material_change"] = ok & ((m["delta_pp"].abs() > ap.rank_min_delta_pp) | (m["rank_shift"].abs() >= ap.rank_min_shift))
     return m.sort_values(["material_change", "delta_pp"], ascending=[False, False], key=None, ignore_index=True)
+
+
+def jump_subclasses(firms: pd.DataFrame, snapshot: str, jumps: pd.DataFrame, base: SurvivalParams = SurvivalParams(),
+                    group_col: str = "pkd2025_division", top: int = 5) -> pd.DataFrame:
+    """For every flagged division window in `jumps`: closures in that window by PKD 2025 subclass (aggregates)."""
+    d = prepare_durations(firms, snapshot, base)
+    k = month_of_life(d)
+    rows = []
+    for _, j in jumps[jumps["jump"] & (jumps["group"] != "ALL")].iterrows():
+        a, b = (int(x) for x in j["life_months"].split("-"))
+        x = d[(d[group_col] == j["group"]) & (d["event"] == 1) & k.between(a, b)]
+        vc = x["pkd2025_main"].value_counts()
+        for code, n in vc.head(top).items():
+            rows.append({"group": j["group"], "life_months": j["life_months"], "pkd2025_main": code,
+                         "closures": int(n), "share_of_window_closures": n / len(x)})
+    return pd.DataFrame(rows)
+

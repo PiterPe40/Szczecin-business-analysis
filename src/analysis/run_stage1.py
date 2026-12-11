@@ -19,7 +19,7 @@ from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durat
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
 from src.viz import labels
-from src.viz.survival_charts import AQUA, BLUE, MUTED_LINE, ORANGE, cohort_trend_chart, km_curves_chart, survival_bar_chart
+from src.viz.survival_charts import AQUA, BLUE, MUTED_LINE, ORANGE, hazard_chart, cohort_trend_chart, km_curves_chart, survival_bar_chart
 
 log = logging.getLogger("stage1")
 
@@ -98,6 +98,23 @@ def render_charts(results: dict, snapshot: str, base: SurvivalParams, langs: tup
             xlabel=T("c3_xlabel"), ylabel=T("c3_ylabel"), steps=True, xmax=5, mark_years=(1,),
             label_width=16,
         ))
+
+        # 5 — closure risk by month in business: the month-24 jump (end of preferential ZUS)
+        haz = results["anomaly_population_hazard"]
+        jumps = results["anomaly_window_jumps"].set_index(["group", "life_months"])
+        dh = results["anomaly_division_hazard"]
+        removed = int(results["anomaly_clusters"].loc[lambda t: t["artefact"], "n"].sum())
+        written.append(hazard_chart(
+            {T("c5_all"): (haz[haz["sample"] == "without_artefacts"], BLUE, 2.8),
+             labels.division_label("96", lang): (dh[dh["group"] == "96"], ORANGE, 1.8)},
+            chart_path("05_closure_risk_by_month", snapshot, lang),
+            title=T("c5_title", r=labels.fmt_pct(jumps.loc[("ALL", "24-25"), "ratio"] - 1)),
+            subtitle=T("c5_subtitle", y0=y0, y1=y1),
+            source=T("source_hazard", snapshot=labels.fmt_date(snapshot, lang))
+            + T("c5_source_extra", n=labels.fmt_int(removed, lang)),
+            bands=[(6, 7, T("c5_band_start"), False), (24, 25, T("c5_band_zus"), True)],
+            xlabel=T("c5_xlabel"), ylabel=T("c5_ylabel"), decimal_comma=(lang == "pl"),
+        ))
     return written
 
 
@@ -165,12 +182,17 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True,
     results["anomaly_artefact_spikes"] = spikes
     results["anomaly_window_jumps"] = anomalies.window_jumps(firms, snapshot, base).assign(
         label=lambda t: t["group"].map(div_labels).fillna(t["group"]))
+    results["anomaly_jump_subclasses"] = anomalies.jump_subclasses(firms, snapshot, results["anomaly_window_jumps"], base)
     prepared = prepare_durations(firms, snapshot, base)
     results["anomaly_population_hazard"] = pd.concat([
         anomalies.life_table(prepared, 60).assign(sample="all"),
         anomalies.life_table(prepared[~artefact.reindex(prepared.index, fill_value=False)], 60).assign(sample="without_artefacts"),
     ], ignore_index=True)
     results["anomaly_ranking_comparison"] = anomalies.ranking_comparison(firms, snapshot, artefact, div, label_map=div_labels)
+    clean = prepared[~artefact.reindex(prepared.index, fill_value=False)]
+    results["anomaly_division_hazard"] = pd.concat([
+        anomalies.life_table(clean[clean["pkd2025_division"] == code], 60).assign(group=code)
+        for code in ("96", "43", "85")], ignore_index=True)
     log.info("artefact clusters: %s of %s (%s firms)", int(clusters["artefact"].sum()), len(clusters), int(artefact.sum()))
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)

@@ -157,6 +157,14 @@ TEXT: dict[str, dict[str, str]] = {
                "Estymator Kaplana–Meiera; firma działa, dopóki nie zostanie zamknięta w rejestrze "
                "(zawieszona = nadal zarejestrowana). Branże: PKD 2025, starsze kody przemapowane oficjalnym kluczem GUS."),
     },
+    "source_hazard": {
+        "en": ("Source: CEIDG (dane.biznes.gov.pl), sole proprietorships registered in Szczecin, snapshot {snapshot}. "
+               "Monthly closure risk = closures in a month of business / businesses operating at its start "
+               "(actuarial life table; suspended = still registered)."),
+        "pl": ("Źródło: CEIDG (dane.biznes.gov.pl), jednoosobowe działalności zarejestrowane w Szczecinie, stan na {snapshot}. "
+               "Ryzyko w miesiącu = zamknięcia w danym miesiącu działalności / firmy działające na jego początku "
+               "(tablica trwania; zawieszona = nadal zarejestrowana)."),
+    },
     # chart 1 — ranking by industry
     "c1_title": {
         "en": "Accountants and doctors last. Shops, transport and restaurants churn.",
@@ -222,6 +230,30 @@ TEXT: dict[str, dict[str, str]] = {
     "c4_6831": {"en": "PKD 68.31 real estate agents", "pl": "PKD 68.31 pośrednicy w nieruchomościach"},
     "c4_rest": {"en": "All other businesses", "pl": "Pozostałe firmy"},
     "c4_source_extra": {"en": " Step curves: exact KM estimate.", "pl": " Krzywe schodkowe: dokładny estymator KM."},
+    # chart 5 — closure risk by month in business (end of preferential ZUS)
+    "c5_title": {
+        "en": "After 2 years in business, the risk of closing jumps by {r}",
+        "pl": "Po 2 latach działalności ryzyko zamknięcia firmy skacze o {r}",
+    },
+    "c5_subtitle": {
+        "en": ("Share of Szczecin sole proprietorships still operating at the start of a month that close "
+               "during that month, by month in business; businesses started {y0}–{y1}"),
+        "pl": ("Odsetek działających jednoosobowych firm w Szczecinie, które zamykają się w danym miesiącu "
+               "działalności; firmy założone w latach {y0}–{y1}"),
+    },
+    "c5_all": {"en": "All businesses", "pl": "Wszystkie firmy"},
+    "c5_div": {"en": "{name}", "pl": "{name}"},
+    "c5_band_zus": {"en": "Preferential social security ends (24 months)",
+                    "pl": "Koniec preferencyjnego ZUS (24 mies.)"},
+    "c5_band_start": {"en": "Start-up relief ends (6 months)", "pl": "Koniec ulgi na start (6 mies.)"},
+    "c5_xlabel": {"en": "Month in business", "pl": "Miesiąc działalności"},
+    "c5_ylabel": {"en": "Businesses closing that month", "pl": "Firmy zamykane w danym miesiącu"},
+    "c5_source_extra": {
+        "en": (" Month 1 omitted (same-day closures and corrections). Excludes {n} registrations from one PKD 66.29 "
+               "template with a fixed 12-month term. Which businesses used the relief is not in the registry."),
+        "pl": (" Pominięto 1. miesiąc (zamknięcia w dniu rejestracji i korekty). Bez {n} rejestracji z jednego "
+               "szablonu PKD 66.29 o stałym 12-miesięcznym okresie. Rejestr nie mówi, kto korzystał z ulg."),
+    },
 }
 
 
