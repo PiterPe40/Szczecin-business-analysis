@@ -19,6 +19,8 @@ FIGSIZE = (10.8, 13.5)  # 1080x1350 px at dpi=100
 DPI = 100
 BLUE = "#257de0"     # series slot 1
 ORANGE = "#f47230"   # series slot 2
+AQUA = "#00b894"     # series slot 3
+MUTED_LINE = "#9c9c9c"  # baseline series drawn as de-emphasised context
 MUTED = "#d2d2d2"    # de-emphasised marks
 TEXT = "#191919"
 TEXT_2 = "#666666"
@@ -40,10 +42,26 @@ def _clean_label(s: str) -> str:
     return re.sub(r"^\d{2}\s+", "", s).strip()
 
 
+TITLE_WIDTH = 36  # characters per title line at 30pt bold (Polish diacritics run wide)
+
+
+def _repel(ys: list[float], min_gap: list[float], lo: float = 0, hi: float = 100) -> list[float]:
+    """Spread label y positions (data units) so neighbours are at least min_gap apart; keeps order."""
+    order = sorted(range(len(ys)), key=lambda i: ys[i])
+    out = list(ys)
+    for k in range(1, len(order)):
+        a, b = order[k - 1], order[k]
+        need = (min_gap[a] + min_gap[b]) / 2
+        if out[b] - out[a] < need:
+            out[b] = out[a] + need
+    over = max(0.0, out[order[-1]] + min_gap[order[-1]] / 2 - hi) if order else 0.0
+    return [max(lo, y - over) for y in out]
+
+
 def _frame(fig, title: str, subtitle: str, source: str, note: str | None = None) -> None:
-    fig.text(0.04, 0.975, textwrap.fill(title, 40), fontsize=30, fontweight="bold", ha="left", va="top",
+    fig.text(0.04, 0.975, textwrap.fill(title, TITLE_WIDTH), fontsize=30, fontweight="bold", ha="left", va="top",
              linespacing=1.15)
-    n_title_lines = len(textwrap.wrap(title, 40))
+    n_title_lines = len(textwrap.wrap(title, TITLE_WIDTH))
     y_sub = 0.975 - 0.037 * n_title_lines - 0.012
     fig.text(0.04, y_sub, textwrap.fill(subtitle, 72), fontsize=17, color=TEXT_2, ha="left", va="top",
              linespacing=1.3)
@@ -144,24 +162,48 @@ def cohort_trend_chart(c1: pd.DataFrame, c3: pd.DataFrame, out_path: Path, title
 
 def km_curves_chart(curves: pd.DataFrame, segments: dict[str, tuple[str, str]], out_path: Path, title: str,
                     subtitle: str, source: str, mark_years: tuple[int, ...] = (1, 3, 5), note: str | None = None,
-                    xlabel: str = "Years since the business started", ylabel: str = "Still operating") -> Path:
-    """KM curves per segment. `segments` maps segment id → (display name, colour)."""
+                    xlabel: str = "Years since the business started", ylabel: str = "Still operating",
+                    steps: bool = False, xmax: float | None = None, label_width: int = 14) -> Path:
+    """KM curves per segment. `segments` maps segment id → (display name, colour).
+
+    steps=True draws the exact KM step function (`curves` = one row per event time, see
+    sensitivity.km_step_curves); otherwise a smooth line through a regular grid.
+    """
     fig = plt.figure(figsize=FIGSIZE, dpi=DPI)
     ax = fig.add_axes((0.10, 0.17, 0.66, 0.58))
+    marks: dict[int, list[tuple[float, str]]] = {h: [] for h in mark_years}
+    ends: list[tuple[float, float, str]] = []
     for seg, (name, color) in segments.items():
         c = curves[curves["segment"] == seg].dropna(subset=["surv"])
-        ax.fill_between(c["t_years"], c["lo"] * 100, c["hi"] * 100, color=color, alpha=0.12, linewidth=0)
-        ax.plot(c["t_years"], c["surv"] * 100, color=color, linewidth=2.5, label=name, zorder=3)
+        if xmax is not None:
+            c = c[c["t_years"] <= xmax]
+        if steps:
+            ax.fill_between(c["t_years"], c["lo"] * 100, c["hi"] * 100, color=color, alpha=0.12, linewidth=0,
+                            step="post")
+            ax.step(c["t_years"], c["surv"] * 100, where="post", color=color, linewidth=2.2, label=name, zorder=3)
+        else:
+            ax.fill_between(c["t_years"], c["lo"] * 100, c["hi"] * 100, color=color, alpha=0.12, linewidth=0)
+            ax.plot(c["t_years"], c["surv"] * 100, color=color, linewidth=2.5, label=name, zorder=3)
         for h in mark_years:
-            v = c.loc[(c["t_years"] - h).abs().idxmin(), "surv"] * 100
+            if steps:  # value of the step function at h = last estimate at or before h
+                v = c.loc[c["t_years"] <= h, "surv"].iloc[-1] * 100
+            else:
+                v = c.loc[(c["t_years"] - h).abs().idxmin(), "surv"] * 100
             ax.plot([h], [v], "o", color=color, markersize=9, markeredgecolor="white", markeredgewidth=2, zorder=4)
-            ax.text(h + 0.15, v + 2.2, f"{v:.0f}%", fontsize=15, fontweight="bold", color=TEXT, zorder=5)
+            marks[h].append((v, f"{v:.0f}%"))
         last = c.iloc[-1]
-        ax.text(last["t_years"] + 0.2, last["surv"] * 100, textwrap.fill(name, 14, break_long_words=False), color=TEXT, fontsize=15,
-                va="center", fontweight="bold", linespacing=1.1)
+        ends.append((last["t_years"], last["surv"] * 100, textwrap.fill(name, label_width, break_long_words=False)))
+    for h, vals in marks.items():  # value labels next to the markers, spread apart when close
+        ys = _repel([v + 2.2 for v, _ in vals], [3.6] * len(vals))
+        for (_, txt), y in zip(vals, ys):
+            ax.text(h + 0.15, y, txt, fontsize=15, fontweight="bold", color=TEXT, zorder=5, va="center")
+    ys = _repel([y for _, y, _ in ends], [3.3 * (t.count(chr(10)) + 1) + 1.2 for _, _, t in ends])
+    for (x, _, txt), y in zip(ends, ys):
+        ax.text(x + 0.2, y, txt, color=TEXT, fontsize=15,
+                va="center", fontweight="bold", linespacing=1.1, clip_on=False)
     ax.set_ylim(0, 102)
     ax.set_yticks(range(0, 101, 25), [f"{v}%" for v in range(0, 101, 25)], fontsize=14)
-    tmax = curves["t_years"].max()
+    tmax = xmax if xmax is not None else curves["t_years"].max()
     ax.set_xlim(0, tmax)
     ticks = list(range(0, int(tmax) + 1))
     ax.set_xticks(ticks, [str(t) for t in ticks], fontsize=14)

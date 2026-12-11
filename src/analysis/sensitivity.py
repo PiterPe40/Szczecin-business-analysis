@@ -91,51 +91,41 @@ def trend_summary(trends: pd.DataFrame, early: tuple[int, int] = (2012, 2017), l
     return wide
 
 
+def _seg(code: str, has: bool = True) -> str:
+    c = code.replace(".", "").removesuffix("Z")
+    return f"pkd_{c}" if has else f"not_pkd_{c}"
+
+
 def secondary_code_split(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code: str,
                          pkd_codes: list[str] | None = None) -> pd.DataFrame:
     """Survival of a segment split by whether `code` appears among the declared PKD codes (pkd_all).
 
     Used to show that a division's result is driven by a sub-population, e.g. division 63 vs records
-    that also declare 66.29.Z (insurance / financial agents). `code` is matched in both PKD versions
-    as stored in pkd_all (original codes).
+    that also declare 66.29.Z. `code` is matched in both PKD versions as stored in pkd_all (original
+    codes). Segments: "all", "pkd_<code>" (declares it), "not_pkd_<code>".
     """
     code = code.replace(".", "")
     has = firms["pkd_all"].map(lambda a: a is not None and code in list(a))
     p = replace(base, pkd_codes=pkd_codes, group_col=base.group_col)
     rows = []
-    for name, sub in [("all", firms), (f"with_{code}", firms[has]), (f"without_{code}", firms[~has])]:
+    for name, sub in [("all", firms), (_seg(code), firms[has]), (_seg(code, False), firms[~has])]:
         t = survival_table(prepare_durations(sub, snapshot, p), p)
         r = t[t["group"] == "ALL"].iloc[0].to_dict()
         rows.append({"segment": name, "pkd_codes": ",".join(pkd_codes or []), "secondary_code": code, **r})
     return pd.DataFrame(rows).drop(columns=["group", "group_col"])
 
 
-def km_curves_by_secondary_code(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code: str,
-                                max_years: float = 10) -> pd.DataFrame:
-    """KM curves (long format) for records with / without `code` among declared PKD codes."""
-    from src.analysis.survival import km_curve
-
-    code = code.replace(".", "")
-    has = firms["pkd_all"].map(lambda a: a is not None and code in list(a))
-    parts = []
-    for name, sub in [(f"with_{code}", firms[has]), (f"without_{code}", firms[~has])]:
-        c = km_curve(prepare_durations(sub, snapshot, base), max_years=max_years)
-        c.insert(0, "segment", name)
-        parts.append(c)
-    return pd.concat(parts, ignore_index=True)
-
-
 def closure_timing_by_secondary_code(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code: str,
                                      window_months: tuple[float, float] = (11, 13)) -> pd.DataFrame:
     """Share of closures that happen within `window_months` after start, with / without `code`.
 
-    Detects fixed-term patterns (e.g. 12-month agent contracts): a spike vs the rest of the population.
+    Detects fixed-term patterns (a spike around month 12) vs the rest of the population.
     """
     code = code.replace(".", "")
     has = firms["pkd_all"].map(lambda a: a is not None and code in list(a))
     lo, hi = window_months
     rows = []
-    for name, sub in [(f"with_{code}", firms[has]), (f"without_{code}", firms[~has])]:
+    for name, sub in [(_seg(code), firms[has]), (_seg(code, False), firms[~has])]:
         d = prepare_durations(sub, snapshot, base)
         months = d.loc[d["event"] == 1, "duration_years"] * 12
         rows.append({
@@ -147,3 +137,127 @@ def closure_timing_by_secondary_code(firms: pd.DataFrame, snapshot: str, base: S
             "median_months_to_close": float(months.median()) if len(months) else float("nan"),
         })
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------- code-defined segments
+# A firm belongs to a segment when any of its declared PKD codes (main or additional, as filed — the
+# three codes below keep the same symbol in PKD 2007 and 2025) is in the segment's list. Segments may
+# overlap; "rest" = firms in none of them.
+CODE_SEGMENTS: dict[str, tuple[str, ...]] = {
+    "pkd_6629": ("6629Z",),  # insurance & pension auxiliary activities n.e.c.
+    "pkd_6622": ("6622Z",),  # insurance agents and brokers
+    "pkd_6831": ("6831Z",),  # real estate agencies
+}
+
+
+def segment_masks(firms: pd.DataFrame, segments: dict[str, tuple[str, ...]] = CODE_SEGMENTS) -> dict[str, pd.Series]:
+    codes = firms["pkd_all"].map(lambda a: set(a) if a is not None else set())
+    masks = {name: codes.map(lambda s, cs=frozenset(cs): bool(s & cs)) for name, cs in segments.items()}
+    any_seg = pd.concat(masks.values(), axis=1).any(axis=1)
+    masks["rest"] = ~any_seg
+    return masks
+
+
+def km_step_curves(firms: pd.DataFrame, snapshot: str, base: SurvivalParams,
+                   segments: dict[str, tuple[str, ...]] = CODE_SEGMENTS, max_years: float = 10,
+                   only: tuple[str, ...] | None = None) -> pd.DataFrame:
+    """Exact Kaplan–Meier step functions (one row per event time) with 95% CI, long format."""
+    from lifelines import KaplanMeierFitter
+
+    parts = []
+    for name, mask in segment_masks(firms, segments).items():
+        if only and name not in only:
+            continue
+        d = prepare_durations(firms[mask], snapshot, base)
+        if d.empty:
+            continue
+        kmf = KaplanMeierFitter().fit(d["duration_years"], d["event"])
+        sf = kmf.survival_function_.iloc[:, 0]
+        ci = kmf.confidence_interval_survival_function_
+        et = kmf.event_table
+        c = pd.DataFrame({"segment": name, "t_years": sf.index, "surv": sf.to_numpy(),
+                          "lo": ci.iloc[:, 0].to_numpy(), "hi": ci.iloc[:, 1].to_numpy(),
+                          "at_risk": et["at_risk"].reindex(sf.index).to_numpy()})
+        parts.append(c[c["t_years"] <= max_years])
+    return pd.concat(parts, ignore_index=True)
+
+
+def _alive_at(d: pd.DataFrame, months: float) -> pd.Series:
+    return ~((d["event"] == 1) & (d["duration_years"] * 12 < months))
+
+
+def segment_summary(firms: pd.DataFrame, snapshot: str, base: SurvivalParams,
+                    segments: dict[str, tuple[str, ...]] = CODE_SEGMENTS,
+                    window_months: tuple[float, float] = (11, 13)) -> pd.DataFrame:
+    """Per segment: size, KM S(9 months / 1 / 13 months / 3 / 5 years), median, closure timing."""
+    from lifelines import KaplanMeierFitter
+
+    lo, hi = window_months
+    masks = segment_masks(firms, segments)
+    window = prepare_durations(firms, snapshot, base).index  # overlaps are counted inside the analysis window
+    masks = {k: v.loc[window] for k, v in masks.items()}
+    firms = firms.loc[window]
+    if "pkd_6629" in masks and "pkd_6622" in masks:
+        masks = {**masks, "pkd_6629_without_6622": masks["pkd_6629"] & ~masks["pkd_6622"],
+                 "pkd_6629_and_6622": masks["pkd_6629"] & masks["pkd_6622"]}
+    rows = []
+    for name, mask in masks.items():
+        d = prepare_durations(firms[mask], snapshot, base)
+        if d.empty:
+            continue
+        kmf = KaplanMeierFitter().fit(d["duration_years"], d["event"])
+        months = d.loc[d["event"] == 1, "duration_years"] * 12
+        rows.append({
+            "segment": name,
+            "codes": ",".join(segments.get(name, ())) or {"rest": "none of the above",
+                                                            "pkd_6629_without_6622": "6629Z, not 6622Z",
+                                                            "pkd_6629_and_6622": "6629Z and 6622Z"}[name],
+            "n": len(d),
+            "events": int(d["event"].sum()),
+            "surv_9m": float(kmf.predict(9 / 12)),
+            "surv_1y": float(kmf.predict(1.0)),
+            "surv_13m": float(kmf.predict(13 / 12)),
+            "surv_3y": float(kmf.predict(3.0)),
+            "surv_5y": float(kmf.predict(5.0)),
+            "drop_9m_13m_pp": float(kmf.predict(9 / 12) - kmf.predict(13 / 12)) * 100,
+            "median_survival_years": float(kmf.median_survival_time_),
+            "closures_share_months_11_13": float(((months >= lo) & (months < hi)).mean()),
+            "median_months_to_close": float(months.median()),
+            "also_in_6629": int((mask & masks["pkd_6629"]).sum()) if "pkd_6629" in masks else None,
+            "also_in_6622": int((mask & masks["pkd_6622"]).sum()) if "pkd_6622" in masks else None,
+        })
+    return pd.DataFrame(rows)
+
+
+def cohort_year_one_drop(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, segment: str = "pkd_6629",
+                         segments: dict[str, tuple[str, ...]] = CODE_SEGMENTS,
+                         window_months: tuple[float, float] = (11, 13)) -> pd.DataFrame:
+    """By start year: is the ~12-month cliff present in every cohort? Segment vs 'rest'.
+
+    Only firms observable for at least `window_months[1]` months enter (no censoring needed):
+    share alive at 9 and 13 months, the drop between them, and the share of the cohort that closed
+    in months 11–13.
+    """
+    lo, hi = window_months
+    snap = pd.Timestamp(snapshot)
+    masks = segment_masks(firms, segments)
+    if segment == "pkd_6629" and "pkd_6622" in masks:
+        masks["pkd_6629_without_6622"] = masks["pkd_6629"] & ~masks["pkd_6622"]
+        masks["pkd_6629_and_6622"] = masks["pkd_6629"] & masks["pkd_6622"]
+    names = [n for n in (segment, "pkd_6629_without_6622", "pkd_6629_and_6622", "rest") if n in masks]
+    parts = []
+    for name in names:
+        d = prepare_durations(firms[masks[name]], snapshot, base)
+        d = d[d["start_date"] + pd.DateOffset(months=int(hi)) <= snap].copy()
+        d["start_year"] = d["start_date"].dt.year
+        m = d["duration_years"] * 12
+        d["alive_9m"] = _alive_at(d, 9)
+        d["alive_13m"] = _alive_at(d, hi)
+        d["closed_in_window"] = (d["event"] == 1) & (m >= lo) & (m < hi)
+        g = d.groupby("start_year").agg(n=("event", "size"), alive_9m=("alive_9m", "mean"),
+                                        alive_13m=("alive_13m", "mean"),
+                                        closed_in_window=("closed_in_window", "mean"))
+        g["drop_9m_13m_pp"] = (g["alive_9m"] - g["alive_13m"]) * 100
+        g.insert(0, "segment", name)
+        parts.append(g.reset_index())
+    return pd.concat(parts, ignore_index=True)

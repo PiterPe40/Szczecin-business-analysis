@@ -238,8 +238,29 @@ def test_secondary_code_split():
     # 3 closed + 1 alive declare 66.29.Z as well
     df.loc[df.index[:4], "pkd_all"] = df.loc[df.index[:4], "pkd_all"].map(lambda a: list(a) + ["6629Z"])
     out = sensitivity.secondary_code_split(df, SNAP, SurvivalParams(min_n=1), "66.29.Z").set_index("segment")
-    assert out.loc["all", "n"] == 6 and out.loc["with_6629Z", "surv_1y"] == pytest.approx(0.25)
-    assert out.loc["without_6629Z", "surv_1y"] == pytest.approx(1.0)
+    assert out.loc["all", "n"] == 6 and out.loc["pkd_6629", "surv_1y"] == pytest.approx(0.25)
+    assert out.loc["not_pkd_6629", "surv_1y"] == pytest.approx(1.0)
+
+
+def test_code_segments_and_cliff():
+    from src.analysis import sensitivity
+
+    # 4 firms with 66.29 only close at ~12 months; 2 with 66.29+66.22 and 2 others stay alive
+    recs = [firm(i, "2015-01-01", "2016-01-10", "WYKRESLONY") for i in range(4)]
+    recs += [firm(i, "2015-01-01") for i in range(4, 8)]
+    df = api_df(recs)
+    add = {0: ["6629Z"], 1: ["6629Z"], 2: ["6629Z"], 3: ["6629Z"], 4: ["6629Z", "6622Z"], 5: ["6629Z", "6622Z"]}
+    df["pkd_all"] = [list(a) + add.get(k, []) for k, a in enumerate(df["pkd_all"])]
+    masks = sensitivity.segment_masks(df)
+    assert masks["pkd_6629"].sum() == 6 and masks["pkd_6622"].sum() == 2 and masks["rest"].sum() == 2
+    summ = sensitivity.segment_summary(df, SNAP, SurvivalParams(min_n=1)).set_index("segment")
+    assert summ.loc["pkd_6629_without_6622", "closures_share_months_11_13"] == pytest.approx(1.0)
+    assert summ.loc["pkd_6629_without_6622", "drop_9m_13m_pp"] == pytest.approx(100.0)
+    assert summ.loc["pkd_6629", "also_in_6622"] == 2
+    coh = sensitivity.cohort_year_one_drop(df, SNAP, SurvivalParams(min_n=1)).set_index(["segment", "start_year"])
+    assert coh.loc[("pkd_6629", 2015), "drop_9m_13m_pp"] == pytest.approx(100 * 4 / 6)
+    steps = sensitivity.km_step_curves(df, SNAP, SurvivalParams(min_n=1), only=("pkd_6629",))
+    assert steps["surv"].is_monotonic_decreasing and steps["surv"].min() == pytest.approx(2 / 6)
 
 
 def test_chart_labels_pl_en():

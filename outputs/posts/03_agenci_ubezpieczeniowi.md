@@ -1,9 +1,11 @@
 <!--
 Post 03 — stage 1, insurance-agent registrations (secondary PKD 66.29).
-Chart: outputs/charts/03_insurance_agents_km_2026-12-07_pl.png (PL post) / _en.png (EN-only repost)
+Chart: outputs/charts/03_pkd6629_km_2026-12-07_pl.png (PL post) / _en.png (EN-only repost)
 Numbers: python -m src.analysis.run_stage1 --snapshot 2026-12-07
-  stage1_sens_all_agents_6629 (n, S1/S3/S5, median), stage1_km_curves_agents_6629 (9 vs 12 months),
-  stage1_sens_agents_closure_timing (months 11-13 share), stage1_sens_div63_agents_6629 (division 63).
+  stage1_sens_all_pkd6629 (n, S1/S3/S5, median), stage1_sens_code_segments_summary (9 vs 13 months),
+  stage1_sens_pkd6629_closure_timing (months 11-13 share), stage1_sens_div63_pkd6629 (division 63).
+TODO (2026-12-11): "insurance agents" framing contradicted — the cliff is in 66.29 WITHOUT 66.22
+  (see docs/pkd_mapping.md); text below needs a rewrite before publishing.
 "Contract" explanation is a hypothesis — CEIDG has no data on contracts. No individual firms or networks named.
 -->
 

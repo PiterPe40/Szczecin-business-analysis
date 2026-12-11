@@ -19,7 +19,7 @@ from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durat
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
 from src.viz import labels
-from src.viz.survival_charts import BLUE, ORANGE, cohort_trend_chart, km_curves_chart, survival_bar_chart
+from src.viz.survival_charts import AQUA, BLUE, MUTED_LINE, ORANGE, cohort_trend_chart, km_curves_chart, survival_bar_chart
 
 log = logging.getLogger("stage1")
 
@@ -43,9 +43,10 @@ def render_charts(results: dict, snapshot: str, base: SurvivalParams, langs: tup
     y0, y1 = base.date_range[0][:4], base.date_range[1][:4]
     div = results["survival_by_division"]
     c1, c3 = results["cohort_survival_1y"], results["cohort_survival_3y"]
-    curves = results["km_curves_agents_6629"]
-    split = results["sens_all_agents_6629"].set_index("segment")
-    med = split.loc["with_6629Z", "median_survival_years"]
+    curves = results["km_steps_pkd6629"]
+    split = results["sens_all_pkd6629"].set_index("segment")
+    seg = results["sens_code_segments_summary"].set_index("segment")
+    med = split.loc["pkd_6629", "median_survival_years"]
     h = 5
     written = []
     for lang in langs:
@@ -73,15 +74,29 @@ def render_charts(results: dict, snapshot: str, base: SurvivalParams, langs: tup
             xlabel=T("c2_xlabel"),
         ))
 
-        # 3 — insurance agents vs everyone else
+        # 3 — PKD 66.29 vs everyone else
         written.append(km_curves_chart(
             curves,
-            {"without_6629Z": (T("c3_others"), BLUE), "with_6629Z": (T("c3_agents"), ORANGE)},
-            chart_path("03_insurance_agents_km", snapshot, lang),
+            {"rest": (T("c3_others"), BLUE), "pkd_6629": (T("c3_group"), ORANGE)},
+            chart_path("03_pkd6629_km", snapshot, lang),
             title=T("c3_title", m=f"{med:.0f}"),
-            subtitle=T("c3_subtitle", n=labels.fmt_int(split.loc["with_6629Z", "n"], lang), y0=y0, y1=y1),
+            subtitle=T("c3_subtitle", n=labels.fmt_int(split.loc["pkd_6629", "n"], lang), y0=y0, y1=y1),
             source=src + T("c3_source_extra"),
-            xlabel=T("c3_xlabel"), ylabel=T("c3_ylabel"),
+            xlabel=T("c3_xlabel"), ylabel=T("c3_ylabel"), steps=True,
+        ))
+
+        # 4 — is the month-12 cliff specific to PKD 66.29?
+        written.append(km_curves_chart(
+            results["km_steps_code_segments"],
+            {"rest": (T("c4_rest"), MUTED_LINE), "pkd_6831": (T("c4_6831"), AQUA),
+             "pkd_6622": (T("c4_6622"), BLUE), "pkd_6629": (T("c4_6629"), ORANGE)},
+            chart_path("04_month12_cliff_by_pkd", snapshot, lang),
+            title=T("c4_title", d=labels.fmt_pct(seg.loc["pkd_6629", "drop_9m_13m_pp"] / 100)),
+            subtitle=T("c4_subtitle", y0=y0, y1=y1,
+                       overlap=labels.fmt_int(seg.loc["pkd_6629", "also_in_6622"], lang)),
+            source=src + T("c3_source_extra") + T("c4_source_extra"),
+            xlabel=T("c3_xlabel"), ylabel=T("c3_ylabel"), steps=True, xmax=5, mark_years=(1,),
+            label_width=16,
         ))
     return written
 
@@ -122,16 +137,20 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True,
     trends = sensitivity.cohort_trends(firms, snapshot, div, top10, horizons=(1, 3), labels=div_labels)
     results["sens_cohort_trend_top10_divisions"] = trends
     results["sens_cohort_trend_summary"] = sensitivity.trend_summary(trends)
-    # Division 63 is dragged down by insurance/financial agents (secondary 66.29.Z); see pkd_mapping.md
-    results["sens_div63_agents_6629"] = sensitivity.secondary_code_split(firms, snapshot, div, "6629Z", pkd_codes=["63"])
-    results["sens_all_agents_6629"] = sensitivity.secondary_code_split(firms, snapshot, div, "6629Z")
+    # Division 63 is dragged down by businesses declaring PKD 66.29; see pkd_mapping.md
+    results["sens_div63_pkd6629"] = sensitivity.secondary_code_split(firms, snapshot, div, "6629Z", pkd_codes=["63"])
+    results["sens_all_pkd6629"] = sensitivity.secondary_code_split(firms, snapshot, div, "6629Z")
     for name in ("sens_pkd2007_only_by_division", "sens_from2018_by_division"):
         t = results[name]
         flag = [c for c in t.columns if c.startswith("flag_")][0]
         log.info("%s: %s of %s reliable divisions flagged (%s)", name, int(t[flag].sum()), int(t["reliable"].sum()) - 1, flag)
 
-    results["km_curves_agents_6629"] = sensitivity.km_curves_by_secondary_code(firms, snapshot, base, "6629Z")
-    results["sens_agents_closure_timing"] = sensitivity.closure_timing_by_secondary_code(firms, snapshot, base, "6629Z")
+    # Month-12 cliff: PKD 66.29 vs 66.22 (insurance agents) vs 68.31 (real estate agents) vs the rest
+    results["sens_pkd6629_closure_timing"] = sensitivity.closure_timing_by_secondary_code(firms, snapshot, base, "6629Z")
+    results["km_steps_pkd6629"] = sensitivity.km_step_curves(firms, snapshot, base, {"pkd_6629": ("6629Z",)})
+    results["km_steps_code_segments"] = sensitivity.km_step_curves(firms, snapshot, base)
+    results["sens_code_segments_summary"] = sensitivity.segment_summary(firms, snapshot, base)
+    results["sens_pkd6629_cohort_drop"] = sensitivity.cohort_year_one_drop(firms, snapshot, base)
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(config.DUCKDB_PATH))

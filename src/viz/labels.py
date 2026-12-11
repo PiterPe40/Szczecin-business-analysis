@@ -171,8 +171,8 @@ TEXT: dict[str, dict[str, str]] = {
     "c1_xlabel": {"en": "Still operating after {h} {years}", "pl": "Działa po {h} {years}"},
     "c1_avg": {"en": "Szczecin average {v}", "pl": "Średnia miasta {v}"},
     "c1_note": {
-        "en": "Finance & insurance auxiliaries are pulled down by insurance-agent registrations (see the agent chart).",
-        "pl": "Wynik branży „wsparcie finansów i ubezpieczeń” zaniżają firmy agentów ubezpieczeniowych (patrz wykres o agentach).",
+        "en": "Finance & insurance auxiliaries are pulled down by businesses declaring PKD 66.29 (see the PKD 66.29 chart).",
+        "pl": "Wynik branży „wsparcie finansów i ubezpieczeń” zaniżają firmy z kodem PKD 66.29 (patrz wykres PKD 66.29).",
     },
     # chart 2 — cohort trend
     "c2_title": {
@@ -190,10 +190,10 @@ TEXT: dict[str, dict[str, str]] = {
         "en": " Only start years fully observable for the horizon are shown.",
         "pl": " Pokazano tylko roczniki, które można obserwować przez cały okres.",
     },
-    # chart 3 — insurance agents
+    # chart 3 — PKD 66.29 vs all others
     "c3_title": {
-        "en": "Half of insurance-agent businesses close within {m} years.",
-        "pl": "Połowa firm agentów ubezpieczeniowych zamyka się w ciągu {m} lat.",
+        "en": "Half of PKD 66.29 businesses close within {m} years.",
+        "pl": "Połowa firm z kodem PKD 66.29 zamyka się w ciągu {m} lat.",
     },
     "c3_subtitle": {
         "en": ("Szczecin sole proprietorships declaring PKD 66.29 (insurance & pension auxiliary activities, "
@@ -201,11 +201,27 @@ TEXT: dict[str, dict[str, str]] = {
         "pl": ("Jednoosobowe firmy w Szczecinie z kodem PKD 66.29 (działalność wspomagająca ubezpieczenia "
                "i fundusze emerytalne, n = {n}) wobec pozostałych, założone w latach {y0}–{y1}"),
     },
-    "c3_agents": {"en": "Insurance agents", "pl": "Agenci ubezpieczeniowi"},
+    "c3_group": {"en": "PKD 66.29", "pl": "PKD 66.29"},
     "c3_others": {"en": "All other businesses", "pl": "Pozostałe firmy"},
     "c3_xlabel": {"en": "Years since the business started", "pl": "Lata od założenia firmy"},
     "c3_ylabel": {"en": "Still operating", "pl": "Nadal działa"},
     "c3_source_extra": {"en": " Shaded band: 95% confidence interval.", "pl": " Cieniowanie: 95% przedział ufności."},
+    # chart 4 — month-12 cliff: PKD 66.29 vs 66.22 vs 68.31 vs the rest
+    "c4_title": {
+        "en": "Only PKD 66.29 businesses fall off a cliff at month 12: {d} close between months 9 and 13",
+        "pl": "Tylko firmy z PKD 66.29 masowo znikają po 12 miesiącach: {d} zamyka się między 9. a 13. miesiącem",
+    },
+    "c4_subtitle": {
+        "en": ("Kaplan–Meier survival, Szczecin sole proprietorships started {y0}–{y1}, by PKD code declared "
+               "(main or additional). Groups overlap: {overlap} businesses declare both 66.29 and 66.22"),
+        "pl": ("Krzywe Kaplana–Meiera, jednoosobowe firmy w Szczecinie założone w latach {y0}–{y1}, wg zadeklarowanego "
+               "kodu PKD (głównego lub dodatkowego). Grupy się nakładają: {overlap} firm ma jednocześnie 66.29 i 66.22"),
+    },
+    "c4_6629": {"en": "PKD 66.29", "pl": "PKD 66.29"},
+    "c4_6622": {"en": "PKD 66.22 insurance agents & brokers", "pl": "PKD 66.22 agenci i brokerzy ubezp."},
+    "c4_6831": {"en": "PKD 68.31 real estate agents", "pl": "PKD 68.31 pośrednicy w nieruchomościach"},
+    "c4_rest": {"en": "All other businesses", "pl": "Pozostałe firmy"},
+    "c4_source_extra": {"en": " Step curves: exact KM estimate.", "pl": " Krzywe schodkowe: dokładny estymator KM."},
 }
 
 
