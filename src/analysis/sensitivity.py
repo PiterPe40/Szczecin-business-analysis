@@ -261,3 +261,89 @@ def cohort_year_one_drop(firms: pd.DataFrame, snapshot: str, base: SurvivalParam
         g.insert(0, "segment", name)
         parts.append(g.reset_index())
     return pd.concat(parts, ignore_index=True)
+
+
+# --------------------------------------------------------------------------- month-12 cliff: hypothesis tests
+# "grant" (12-month obligation to keep the business open after a start-up grant) predicts the cliff in
+# many unrelated industries, a share of firms continuing after month 12 and a grant-calendar start
+# pattern; a "cooperation programme" (fixed-term contract requiring a sole proprietorship) predicts one
+# template of PKD codes, (almost) everyone closing at the end of the term and calendar-aligned dates.
+
+def cliff_groups(firms: pd.DataFrame) -> dict[str, pd.Series]:
+    """Comparison used in the tests: firms declaring 66.29 but not 66.22 vs firms with none of 66.29/66.22/68.31."""
+    m = segment_masks(firms)
+    return {"pkd_6629_without_6622": m["pkd_6629"] & ~m["pkd_6622"], "rest": m["rest"]}
+
+
+def start_month_distribution(firms: pd.DataFrame, snapshot: str, base: SurvivalParams,
+                             groups: dict[str, pd.Series] | None = None,
+                             years: tuple[int, int] | None = None) -> pd.DataFrame:
+    """Share of starts by calendar month, per group; `share_start_day1` = share started on the 1st (per group)."""
+    groups = groups if groups is not None else cliff_groups(firms)
+    parts = []
+    for name, mask in groups.items():
+        d = prepare_durations(firms[mask], snapshot, base)
+        if years:
+            d = d[d["start_date"].dt.year.between(*years)]
+        t = (d["start_date"].dt.month.value_counts().reindex(range(1, 13), fill_value=0)
+             .rename_axis("start_month").reset_index(name="n"))
+        t["share"] = t["n"] / t["n"].sum()
+        t.insert(0, "group", name)
+        t["share_start_day1"] = float((d["start_date"].dt.day == 1).mean())
+        t["years"] = f"{years[0]}-{years[1]}" if years else "all"
+        parts.append(t)
+    return pd.concat(parts, ignore_index=True)
+
+
+def closure_day_histogram(firms: pd.DataFrame, snapshot: str, base: SurvivalParams,
+                          groups: dict[str, pd.Series] | None = None,
+                          days: tuple[int, int] = (330, 420)) -> pd.DataFrame:
+    """Closures by exact number of days from start to end date (every day in `days`, inclusive)."""
+    groups = groups if groups is not None else cliff_groups(firms)
+    lo, hi = days
+    parts = []
+    for name, mask in groups.items():
+        d = prepare_durations(firms[mask], snapshot, base)
+        closed = d[d["event"] == 1]
+        n_days = (closed["end_date"] - closed["start_date"]).dt.days
+        t = n_days.value_counts().reindex(range(lo, hi + 1), fill_value=0).rename_axis("days").reset_index(name="closures")
+        t.insert(0, "group", name)
+        t["share_of_group_closures"] = t["closures"] / max(len(closed), 1)
+        parts.append(t)
+    return pd.concat(parts, ignore_index=True)
+
+
+def code_set_scan(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, min_n: int = 30,
+                  window_months: tuple[float, float] = (11, 13)) -> pd.DataFrame:
+    """Every exact set of declared PKD codes with >= min_n firms: KM drop 9→13 months, closures in the window.
+
+    Sorted by the drop, descending. Only aggregates of >= min_n firms are returned.
+    """
+    from lifelines import KaplanMeierFitter
+
+    lo, hi = window_months
+    d = prepare_durations(firms, snapshot, base)
+    d["code_set"] = d["pkd_all"].map(lambda a: "+".join(sorted(a)) if a is not None else "")
+    counts = d["code_set"].value_counts()
+    rows = []
+    for cs in counts[counts >= min_n].index:
+        x = d[d["code_set"] == cs]
+        kmf = KaplanMeierFitter().fit(x["duration_years"], x["event"])
+        closed = x[x["event"] == 1]
+        months = closed["duration_years"] * 12
+        n_days = (closed["end_date"] - closed["start_date"]).dt.days
+        rows.append({
+            "code_set": cs,
+            "n_codes": cs.count("+") + 1 if cs else 0,
+            "n": len(x),
+            "closures": len(closed),
+            "share_closed": len(closed) / len(x),
+            "drop_9m_13m_pp": float(kmf.predict(9 / 12) - kmf.predict(13 / 12)) * 100,
+            "closures_share_months_11_13": float(((months >= lo) & (months < hi)).mean()) if len(closed) else float("nan"),
+            "closures_share_days_364_365": float(n_days.between(364, 365).mean()) if len(closed) else float("nan"),
+            "share_start_day1": float((x["start_date"].dt.day == 1).mean()),
+            "first_start_year": int(x["start_date"].dt.year.min()),
+            "last_start_year": int(x["start_date"].dt.year.max()),
+            "has_6629": "6629Z" in cs.split("+"),
+        })
+    return pd.DataFrame(rows).sort_values("drop_9m_13m_pp", ascending=False, ignore_index=True)

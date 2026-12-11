@@ -151,6 +151,12 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True,
     results["km_steps_code_segments"] = sensitivity.km_step_curves(firms, snapshot, base)
     results["sens_code_segments_summary"] = sensitivity.segment_summary(firms, snapshot, base)
     results["sens_pkd6629_cohort_drop"] = sensitivity.cohort_year_one_drop(firms, snapshot, base)
+    # Hypothesis tests for the cliff ("grant" vs "cooperation programme"); see pkd_mapping.md
+    results["sens_pkd6629_start_month"] = pd.concat([
+        sensitivity.start_month_distribution(firms, snapshot, base),
+        sensitivity.start_month_distribution(firms, snapshot, base, years=(2016, 2024))], ignore_index=True)
+    results["sens_pkd6629_closure_days"] = sensitivity.closure_day_histogram(firms, snapshot, base)
+    results["sens_code_set_scan"] = sensitivity.code_set_scan(firms, snapshot, base, min_n=30)
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(config.DUCKDB_PATH))

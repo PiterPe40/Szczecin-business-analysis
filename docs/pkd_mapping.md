@@ -131,3 +131,113 @@ Odtworzenie: `python -m src.analysis.run_stage1 --snapshot 2026-12-07` → tabel
 `stage1_sens_code_segments_summary`, `stage1_sens_pkd6629_cohort_drop`, `stage1_km_steps_code_segments`,
 `stage1_sens_pkd6629_closure_timing` (`sensitivity.segment_summary`, `cohort_year_one_drop`,
 `km_step_curves`); wykresy `outputs/charts/03_pkd6629_km_*` i `04_month12_cliff_by_pkd_*`.
+
+## Klif 12. miesiąca: „dotacja” vs „program współpracy” (sprawdzone 2026-12-11)
+
+Dwie konkurencyjne hipotezy dla 384 firm z 66.29 bez 66.22 (porównanie: „reszta” = firmy bez 66.29,
+66.22 i 68.31; firmy założone 2012–2025, stan CEIDG 2026-12-07):
+
+- **H1 „dotacja”** — wymóg utrzymania działalności przez 12 miesięcy (typowy dla dotacji na start).
+  Przewidywania: (a) klif w wielu niepowiązanych branżach, bo dotacje dostają fryzjerzy, budowlańcy,
+  gastronomia; (b) część firm działa dalej po 12 miesiącach; (c) widoczny skok ok. dnia 365 także w
+  całej populacji; (d) daty założenia rozproszone.
+- **H2 „program współpracy”** — umowa na czas określony, która wymaga założenia JDG. Przewidywania: (a) klif
+  tylko w jednym szablonie kodów PKD; (b) prawie wszyscy zamykają się z końcem okresu; (c) daty
+  wyrównane do kalendarza (start 1. dnia miesiąca, koniec ostatniego); (d) brak efektu w reszcie populacji.
+
+### (1) Miesiąc i dzień założenia
+
+| Miesiąc założenia | 66.29 bez 66.22 | reszta |
+|---|---:|---:|
+| 1 | 8,6% | 10,5% |
+| 2 | 8,1% | 7,7% |
+| 3 | 9,4% | 8,2% |
+| 4 | 6,2% | 8,1% |
+| 5 | 8,1% | 8,1% |
+| 6 | 9,4% | 8,7% |
+| 7 | 8,6% | 8,5% |
+| 8 | 8,1% | 7,5% |
+| 9 | 6,2% | 9,0% |
+| 10 | 6,8% | 8,9% |
+| 11 | 9,4% | 7,6% |
+| 12 | **11,2%** | 7,0% |
+| **start 1. dnia miesiąca** | **79,2%** (2016–2024: 86,7%) | 25,2% (2016–2024: 23,3%) |
+
+- Rozkład po miesiącach jest **prawie równomierny**, bez sezonu naborów. Jedyna różnica: grudzień
+  11% vs 7% (n = 43, mieści się w szumie). Starty rozłożone na 76 różnych miesięcy, maks. 10 firm w
+  jednym miesiącu w trzech szablonach z tabeli (3) — to ciągła rekrutacja, nie fale.
+- Natomiast **dzień** jest uderzający: 79% firm startuje 1. dnia miesiąca, w reszcie 25%.
+
+### (2) Czas do zamknięcia: dni 330–420
+
+Zamknięcia (data zakończenia − data rozpoczęcia, w dniach), przedziały 10-dniowe:
+
+| Dni | 66.29 bez 66.22 | reszta |
+|---|---:|---:|
+| 330–339 | 2 | 102 |
+| 340–349 | 0 | 41 |
+| 350–359 | 1 | 68 |
+| **360–369** | **197** | 128 |
+| 370–379 | 5 | 62 |
+| 380–389 | 1 | 74 |
+| 390–399 | 27 | 116 |
+| 400–409 | 0 | 54 |
+| 410–420 | 0 | 93 |
+
+- W grupie 66.29 bez 66.22: **197 z 233 zamknięć w tym oknie przypada na dni 364–365** (144 + 53). To jest
+  dokładnie „od 1. dnia miesiąca do ostatniego dnia 12. miesiąca”. Drugi, mniejszy pik 393–396 dni
+  (27) to 13 pełnych miesięcy. Poza tymi dniami — praktycznie zero.
+- W reszcie piki są przy 334, 364 i 394 dniach i mają podobną wielkość (29 / 32 / 27 zamknięć). To efekt
+  zamykania firm z końcem miesiąca kalendarzowego, nie progu 12 miesięcy. Przedział 360–369 jest tylko
+  o ok. 20 zamknięć wyższy niż średnia sąsiednich pików (11 i 13 mies.). Jeśli istnieje „efekt dotacji”
+  w populacji, to jest rzędu kilkudziesięciu firm na 14 lat i ponad 40 tys. firm — niewidoczny.
+
+### (3) Skan zestawów kodów PKD (≥ 30 firm)
+
+109 dokładnych zestawów zadeklarowanych kodów (główny + dodatkowe) ma ≥ 30 firm (razem 12 234 firm).
+Dla każdego: spadek KM S(9 mies.) − S(13 mies.) i udział zamknięć w 11.–13. miesiącu. Pierwsze 8 wg spadku:
+
+| # | Zestaw kodów | n | Spadek 9→13 mies. | Zamknięcia w 11.–13. mies. | Zamknięte (wszystkie lata) | Start 1. dnia | Lata startu |
+|---:|---|---:|---:|---:|---:|---:|---|
+| 1 | 63.99 + 66.19 + 66.29 + 73.20 + 74.90 | 143 | **90,9 p.p.** | 90,9% | 100% | 91,6% | 2015–2021 |
+| 2 | 63.99 + 66.29 + 73.20 + 74.90 | 39 | **84,6 p.p.** | 84,6% | 100% | 94,9% | 2016–2023 |
+| 3 | 66.29 + 73.20 + 74.90 + 82.19 | 42 | **66,7 p.p.** | 66,7% | 100% | 100% | 2022–2023 |
+| 4 | 47.82 (handel na straganach) | 41 | 12,2 p.p. | 6,9% | 71% | 41,5% | 2012–2025 |
+| 5 | 81.21 + 81.29 + 81.30 + 96.09 (sprzątanie) | 61 | 9,8 p.p. | 4,9% | 100% | 72,1% | 2016–2023 |
+| 6 | 66.22 + 66.29 | 56 | 8,9 p.p. | 9,7% | 55% | 35,7% | 2012–2025 |
+| 7 | 66.19 | 62 | 8,1 p.p. | 9,1% | 53% | 33,9% | 2012–2025 |
+| 8 | 56.10.A + 56.21 + 56.29 + 56.30 (gastronomia) | 38 | 7,9 p.p. | 0% | 68% | 28,9% | 2012–2023 |
+
+Mediana dla 109 zestawów: spadek 1,9 p.p., 1,6% zamknięć w 11.–13. miesiącu. Żaden zestaw bez 66.29 nie
+przekracza 12,2 p.p. (pozycja 4: 41 firm, 2 zamknięcia w oknie — w granicach szumu).
+
+- **Klif mają dokładnie trzy zestawy — i są to warianty tego samego szablonu** (66.29 + 73.20 badanie rynku
+  + 74.90 pozostała działalność profesjonalna, plus 63.99 / 66.19 / 82.19). Razem 224 firmy: **wszystkie
+  zamknięte**, wszystkie z `dataZakonczenia` (dobrowolne zakończenie), 67–83% dokładnie po 364–365 dniach.
+- Szablony **następują po sobie w czasie** (2015–2021 → 2016–2023 → 2022–2023), jakby zmieniała się
+  instrukcja rejestracji, a nie sama działalność.
+- Zestaw 66.22 + 66.29 (prawdziwi agenci) i sam 66.19 — bez klifu.
+- Poboczna obserwacja: zestaw sprzątający (pozycja 5, 61 firm) też ma 100% zamkniętych i 72% startów
+  1. dnia miesiąca, ale bez cyklu 12-miesięcznego. Możliwy podobny mechanizm „JDG zamiast etatu” z innym
+  czasem trwania; nie badane dalej.
+
+### Werdykt
+
+| Przewidywanie | H1 dotacja | H2 program współpracy | Wynik |
+|---|---|---|---|
+| Klif w wielu branżach | tak | nie, jeden szablon | **3 zestawy, jeden szablon → H2** |
+| Część firm działa po 12 mies. | tak | prawie nikt | **0 z 224 działa → H2** |
+| Skok ok. dnia 365 w całej populacji | tak | nie | **brak (piki 11/12/13 mies. równe) → H2** |
+| Daty wyrównane do kalendarza | niekoniecznie | tak | **start 1. dnia 79–100%, koniec po 364–365 dniach → H2** |
+| Sezon startów | nabory | ciągła rekrutacja | **brak sezonu → H2** |
+
+Dane konsekwentnie wspierają **H2: rejestracje według jednego szablonu z z góry ustalonym
+12-miesięcznym (rzadziej 13-miesięcznym) okresem działania**. H1 nie tłumaczy ani jednorodności kodów,
+ani 100% zamknięć. CEIDG nie zawiera umów, więc nie wiemy, *kto* stoi za szablonem — i tego nie badamy
+(zasada: tylko agregaty, bez wskazywania podmiotów).
+
+Ograniczenie: H1 nie jest wykluczona dla pojedynczych firm w populacji — tylko jako wyjaśnienie klifu.
+
+Odtworzenie: `python -m src.analysis.run_stage1 --snapshot 2026-12-07` → `stage1_sens_pkd6629_start_month`,
+`stage1_sens_pkd6629_closure_days`, `stage1_sens_code_set_scan` (`sensitivity.start_month_distribution`,
+`closure_day_histogram`, `code_set_scan`, grupy z `cliff_groups`).

@@ -359,3 +359,23 @@ def test_bdl_rows_and_report_powiat_filter():
     raw["Nip"], raw["DataRozpoczeciaDzialalnosci"], raw["StatusDzialalnosci"] = "1", "2020-01-01", "Aktywny"
     assert len(report_to_rows(raw, column="Powiat", value="Poznań")) == 2
     assert len(report_to_rows(raw, "Poznań")) == 1
+
+
+def test_cliff_hypothesis_tables():
+    from src.analysis import sensitivity
+
+    # 4 firms with 66.29 only: start on the 1st, close after 364 days; 4 others start mid-month, stay open
+    recs = [firm(i, "2016-03-01", "2017-02-28", "WYKRESLONY") for i in range(4)]
+    recs += [firm(i, "2016-03-15") for i in range(4, 8)]
+    df = api_df(recs)
+    df["pkd_all"] = [list(a) + (["6629Z", "7320Z"] if k < 4 else []) for k, a in enumerate(df["pkd_all"])]
+    p = SurvivalParams(min_n=1)
+    sm = sensitivity.start_month_distribution(df, SNAP, p).set_index(["group", "start_month"])
+    assert sm.loc[("pkd_6629_without_6622", 3), "share"] == 1.0
+    assert sm.loc[("pkd_6629_without_6622", 3), "share_start_day1"] == 1.0
+    assert sm.loc[("rest", 3), "share_start_day1"] == 0.0
+    h = sensitivity.closure_day_histogram(df, SNAP, p).set_index(["group", "days"])
+    assert h.loc[("pkd_6629_without_6622", 364), "closures"] == 4 and h.xs("rest")["closures"].sum() == 0
+    scan = sensitivity.code_set_scan(df, SNAP, p, min_n=4)
+    assert len(scan) == 2 and bool(scan.iloc[0]["has_6629"])
+    assert scan.iloc[0]["drop_9m_13m_pp"] == 100.0 and scan.iloc[0]["closures_share_days_364_365"] == 1.0
