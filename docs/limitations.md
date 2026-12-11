@@ -42,9 +42,18 @@ Lista rzeczy, których nie wiemy albo które mogą zniekształcać wnioski. Mate
     dla 2024–2025.
 17. **Spadek liczby rejestracji w próbie** (z ~4,1 do ~2,3 tys./rok) niezweryfikowany ze statystyką GUS
     nowych rejestracji dla Szczecina — do sprawdzenia w etapie 2 (BDL).
-18. **PKD główne nie zawsze opisuje model biznesu.** Agenci sieci sprzedaży ubezpieczeń/finansów
-    (kod dodatkowy 66.29.Z) rejestrują się też pod 63.99.Z, 73.20.Z, 82.19.Z. To 974 firmy (2,3% próby)
-    o S(5) = 40%, z medianą życia ~2,8 roku — zaniżają wyniki działów 63 i 66. Szczegóły: `pkd_mapping.md`.
+18. **PKD główne nie zawsze opisuje model biznesu.** Firmy z kodem dodatkowym 66.29.Z rejestrują się też
+    pod 63.99.Z, 73.20.Z, 82.19.Z. To 974 firmy (2,3% próby) o S(5) = 40%, z medianą życia ~2,8 roku —
+    zaniżają wyniki działów 63 i 66. To w większości nie agenci ubezpieczeniowi (66.22), tylko jeden szablon
+    rejestracji z 12-miesięcznym okresem działania. Szczegóły: `pkd_mapping.md`.
+18a. **Artefakty rejestracji w rankingu przeżywalności.** Wykrywanie (methodology_stage1.md (4)) znalazło
+    3 klastry, 248 firm (0,6% próby), wszystkie z szablonu 66.29. Bez nich ranking działów zmienia się istotnie
+    tylko dla 73 (29. → 18. miejsce, +7,0 p.p. S(5)), 63 (+8,5 p.p.) i 66 (+4,0 p.p.). **Ranking główny
+    zostaje bez wykluczeń** (kryteria są nasze, nie urzędowe); wersja oczyszczona to wariant wrażliwości.
+    Metoda widzi tylko powtarzalne szablony ≥ 15 firm; pojedyncze „firmy na umowę” są niewykrywalne.
+    Ulgi ZUS: brak efektu końca ulgi na start (mies. 6–7); w miesiącach 24–25 hazard rośnie ×1,44 w całej
+    populacji (poniżej progu 1,5, ale p ≈ 10⁻²¹) i ×1,5–2,5 w działach 43, 96 (oraz 85 w mies. 30–31) —
+    zgodne z końcem preferencyjnego ZUS, ale CEIDG nie mówi, kto z ulg korzystał.
 
 ## Zweryfikowane po pełnym pobraniu (snapshot 2026-12-07)
 

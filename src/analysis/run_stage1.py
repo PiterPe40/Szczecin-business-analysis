@@ -14,7 +14,7 @@ import duckdb
 import pandas as pd
 
 from src import config
-from src.analysis import sensitivity
+from src.analysis import anomalies, sensitivity
 from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durations, survival_table
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
@@ -157,6 +157,21 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True,
         sensitivity.start_month_distribution(firms, snapshot, base, years=(2016, 2024))], ignore_index=True)
     results["sens_pkd6629_closure_days"] = sensitivity.closure_day_histogram(firms, snapshot, base)
     results["sens_code_set_scan"] = sensitivity.code_set_scan(firms, snapshot, base, min_n=30)
+
+    # Registration-artefact detection across the sample (criteria pre-registered in methodology_stage1.md (4))
+    clusters, spikes, cluster_of = anomalies.cluster_metrics(firms, snapshot, base)
+    artefact = cluster_of.isin(clusters.loc[clusters["artefact"], "cluster_id"])
+    results["anomaly_clusters"] = clusters
+    results["anomaly_artefact_spikes"] = spikes
+    results["anomaly_window_jumps"] = anomalies.window_jumps(firms, snapshot, base).assign(
+        label=lambda t: t["group"].map(div_labels).fillna(t["group"]))
+    prepared = prepare_durations(firms, snapshot, base)
+    results["anomaly_population_hazard"] = pd.concat([
+        anomalies.life_table(prepared, 60).assign(sample="all"),
+        anomalies.life_table(prepared[~artefact.reindex(prepared.index, fill_value=False)], 60).assign(sample="without_artefacts"),
+    ], ignore_index=True)
+    results["anomaly_ranking_comparison"] = anomalies.ranking_comparison(firms, snapshot, artefact, div, label_map=div_labels)
+    log.info("artefact clusters: %s of %s (%s firms)", int(clusters["artefact"].sum()), len(clusters), int(artefact.sum()))
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(config.DUCKDB_PATH))

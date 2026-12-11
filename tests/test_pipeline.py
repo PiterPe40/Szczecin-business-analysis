@@ -379,3 +379,50 @@ def test_cliff_hypothesis_tables():
     scan = sensitivity.code_set_scan(df, SNAP, p, min_n=4)
     assert len(scan) == 2 and bool(scan.iloc[0]["has_6629"])
     assert scan.iloc[0]["drop_9m_13m_pp"] == 100.0 and scan.iloc[0]["closures_share_days_364_365"] == 1.0
+
+
+def test_jaccard_leader_clustering_no_chaining():
+    from src.analysis.anomalies import cluster_code_sets
+
+    A = frozenset("abcde")           # leader (most frequent)
+    B = frozenset("abcd")            # J(A,B) = 0.8 -> joins A
+    C = frozenset("abcdef")          # J(A,C) = 5/6 -> joins A
+    D = frozenset("bcd")             # J(A,D) = 0.6, J(B,D) = 0.75 -> own cluster (no chaining via B)
+    sets = pd.Series([A] * 5 + [B] * 3 + [C] * 2 + [D])
+    assign = cluster_code_sets(sets, 0.8)
+    assert assign[A] == assign[B] == assign[C] == 0 and assign[D] != 0
+
+
+def test_life_table_and_spike_scan():
+    import numpy as np
+
+    from src.analysis import anomalies
+
+    d = pd.DataFrame({"duration_years": np.array([364, 365, 364, 365, 364, 200, 800, 900, 1000, 1100]) / 365.25,
+                      "event": [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]})
+    lt = anomalies.life_table(d, 40)
+    assert lt.loc[lt.month == 12, "closures"].item() == 5 and lt.loc[lt.month == 7, "closures"].item() == 1
+    assert lt.loc[0, "at_risk"] == 10
+    sp = anomalies.spike_scan(lt, pd.Series([0.01] * 40), alpha=0.01)
+    assert sp.loc[sp.month == 12, "spike"].item() and sp["spike"].sum() == 1
+
+
+def test_cluster_metrics_flags_template_and_ranking():
+    from src.analysis import anomalies
+
+    # 20 firms with one template: start on the 1st, close after 364 days; 40 ordinary firms
+    recs = [firm(i, f"201{i % 4 + 5}-0{i % 9 + 1}-01", None, "WYKRESLONY") for i in range(20)]
+    recs += [firm(i, f"201{i % 8 + 2}-0{i % 9 + 1}-1{i % 9}", None if i % 3 else "2020-06-30",
+                  "AKTYWNY" if i % 3 else "WYKRESLONY") for i in range(20, 60)]
+    df = api_df(recs)
+    df["end_date"] = pd.to_datetime(df["end_date"])
+    idx = df.index[:20]  # end exactly 364 days after start
+    df.loc[idx, "end_date"] = pd.to_datetime(df.loc[idx, "start_date"]) + pd.Timedelta(days=364)
+    df["pkd_all"] = [["6629Z", "7320Z", "7490Z"] if k < 20 else list(a) for k, a in enumerate(df["pkd_all"])]
+    ap = anomalies.AnomalyParams(min_cluster=15)
+    cl, det, cid = anomalies.cluster_metrics(df, SNAP, SurvivalParams(min_n=1), ap)
+    t = cl[cl.leader_code_set == "6629Z+7320Z+7490Z"].iloc[0]
+    assert t["artefact"] and t["crit_a"] and t["crit_b"] and t["crit_d"] and t["spike_month"] == 12
+    art = cid.isin(cl.loc[cl.artefact, "cluster_id"])
+    r = anomalies.ranking_comparison(df, SNAP, art, SurvivalParams(min_n=1), ap).set_index("group")
+    assert r.loc["ALL", "n_removed"] == 20 and r.loc["ALL", "delta_pp"] > 0

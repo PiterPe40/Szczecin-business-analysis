@@ -162,6 +162,71 @@ P(Poisson(e_W) ≥ c_W) < 0,05 / (liczba działów × 3). Tak samo dla całej po
 klastrów oflagowanych jako artefakt. Raport: ΔS(5) w p.p., zmiana miejsca w rankingu S(5) (tylko działy
 wiarygodne, n ≥ `min_n`). Istotna zmiana: |ΔS(5)| > 2 p.p. lub przesunięcie o ≥ 3 miejsca.
 
+#### Wyniki (2026-12-11, stan CEIDG 2026-12-07; kryteria bez zmian)
+
+**Klastry.** 23 543 różnych zestawów kodów (21 108 występuje u jednej firmy) → 229 klastrów ≥ 15 firm
+(15 544 firm, 36% próby). α Bonferroniego: A/B 2,2·10⁻⁴, D 3,6·10⁻⁶. Bazy populacyjne: start 1. dnia
+25,7%, zamknięte wśród firm ≥ 36 mies. 45,8%. Kryteria spełnia: A — 10 klastrów, B — 9, C — 24, D — 3.
+
+**Flaga „artefakt”: 3 klastry, 248 firm (0,6% próby)** — wszystkie to warianty szablonu 66.29:
+
+| Lider klastra | Zestawów | n | A start 1. dnia | B zamknięte | C koncentracja (udział / krotność) | D skok |
+|---|---:|---:|---:|---:|---|---|
+| 63.99 + 66.19 + 66.29 + 73.20 + 74.90 | 4 | 187 | 91% | 100% | 0,43 / 3,2× ✗ | mies. 12 i 13 (151 zamknięć, 34× oczekiwanie) |
+| 66.29 + 73.20 + 74.90 + 82.19 | 1 | 42 | 100% | 100% | 1,00 / 8,3× | mies. 12 (28, 18×) |
+| 63.99 + 66.29 + 74.90 + 82.19 | 1 | 19 | 100% | 100% | 1,00 / 8,3× | mies. 12 (10, 10×) |
+
+- **Skok zamknięć (D) ma tylko szablon 66.29 — w całej próbie żaden inny klaster nie ma skoku w żadnym
+  miesiącu 1–60.** To odpowiedź na pytanie, czy „klif 12. miesiąca” to szersze zjawisko: nie.
+- Cały pik 12. miesiąca w populacji to ten szablon: hazard w mies. 12 = 11,2‰ w pełnej próbie, **6,4‰ bez
+  248 firm** — tyle co w sąsiednich miesiącach (10.–14. bez 12.: 5,7–7,4‰). Tabela `stage1_anomaly_population_hazard`.
+- **Bliskie przypadki (2 kryteria, bez flagi):**
+  - sprzątanie 81.21 + 81.29 + 81.30 + 96.09 (62 firmy): A (73%) i B (100%), C nie (udział 0,50, ale
+    krotność 2,6 < 3), D nie — rotacja bez stałego okresu;
+  - trzy małe klastry z 63.12 (portale; 63.12 + 74.30, 62.01 + 63.12, 47.41 + 63.12; 17–25 firm, starty 2014–2018):
+    A + C, ale **przeżywają** (zamknięte 13–29%). To ta sama fala rejestracji „portali”, która zawyża dział 60
+    w etapie 2 (`limitations.md` p. 25) — artefakt podaży, nie przeżywalności;
+  - 47.79 (21 firm), 85.59.B + 86.90.C + 86.90.E (15 firm): B + C lub A + C.
+  Zgodnie z kryteriami nie są oflagowane; progów po fakcie nie zmieniamy.
+
+**Skoki w 6. / 24. / 30. miesiącu wg działów** (α = 0,05 / (78 działów z firmami × 3) = 2,1·10⁻⁴; tabela
+`stage1_anomaly_window_jumps`):
+
+| Grupa | Miesiące życia | Zamknięcia | Oczekiwane z sąsiednich mies. | Krotność | p | Skok |
+|---|---|---:|---:|---:|---:|---|
+| cała próba | 6–7 | 544 | 531,2 | 1,02 | 0,29 | nie |
+| cała próba | 24–25 | 748 | 518,8 | **1,44** | 2·10⁻²¹ | nie (próg 1,5) |
+| cała próba | 30–31 | 560 | 531,9 | 1,05 | 0,12 | nie |
+| 43 Roboty budowlane specjalistyczne | 24–25 | 105 | 68,3 | 1,54 | 2·10⁻⁵ | **tak** |
+| 96 Pozostałe usługi osobiste | 24–25 | 70 | 28,1 | 2,49 | 2·10⁻¹¹ | **tak** |
+| 85 Edukacja | 30–31 | 32 | 13,4 | 2,39 | 1·10⁻⁵ | **tak** |
+
+- **Ulga na start (6 mies.): brak efektu** — ani w populacji, ani w żadnym dziale (maks. 1,58×, p = 0,04).
+- **Preferencyjny ZUS (24 mies.): wyraźny sygnał.** W całej próbie krotność 1,44 nie przekracza progu 1,5,
+  ale p ≈ 10⁻²¹, a hazard po 24. miesiącu **nie wraca** do poprzedniego poziomu (mies. 2–23 poza 12.: 5,6–7,9‰;
+  mies. 24–40: 7,6–11,3‰). To raczej trwały wzrost kosztu działalności niż jednorazowe zamknięcia.
+  Nie jest to efekt „rocznic”: w miesiącu 36 nie ma skoku (7,9‰), a pik w 12. miesiącu znika po usunięciu
+  artefaktów. Najsilniej w działach 96 (usługi osobiste, np. fryzjerstwo, kosmetyka) i 43 (wykończenia).
+- Dział 85 (edukacja) w mies. 30–31 = 6 mies. ulgi na start + 24 mies. preferencyjnego ZUS. Spójne z
+  korzystaniem z obu ulg po kolei, ale CEIDG nie mówi, kto z ulg korzystał — to interpretacja.
+
+**Ranking przeżywalności działów: z artefaktami vs bez** (41 działów wiarygodnych; tabela
+`stage1_anomaly_ranking_comparison`):
+
+| Dział | n | Usunięto | S(5) pełna | S(5) bez artefaktów | Δ p.p. | Miejsce | Istotna zmiana |
+|---|---:|---:|---:|---:|---:|---|---|
+| 73 Reklama i badanie rynku | 708 | 78 | 55,6% | 62,5% | +7,0 | 29 → **18** | tak |
+| 63 Hosting i usługi informacyjne | 164 | 28 | 41,0% | 49,5% | +8,5 | 41 → 38 | tak |
+| 66 Wsparcie finansów i ubezpieczeń | 1 180 | 103 | 42,1% | 46,1% | +4,0 | 40 → 40 | tak |
+| 82 Obsługa biura i wsparcie firm | 1 073 | 21 | 60,0% | 61,2% | +1,2 | 22 → 22 | nie |
+| 74 Pozostałe usługi profesjonalne | 1 309 | 18 | 69,0% | 69,9% | +1,0 | 10 → 10 | nie |
+| cała próba | 43 275 | 248 | 63,8% | 64,2% | +0,4 | — | — |
+
+- Pozostałe działy przesuwają się o 1–2 miejsca w dół wyłącznie dlatego, że 73 i 63 idą w górę.
+- Najmocniej zmienia się **73 (reklama i badanie rynku): z dolnej połowy do górnej**. Teza wykresu 1
+  („sklepy, transport i gastronomia szybko znikają”) się nie zmienia; 66 nadal jest przedostatni.
+- Decyzja: **ranking główny bez wykluczeń** (kryteria są nasze); dział 73 opisujemy z zastrzeżeniem.
+
 ## Odtworzenie
 
 ```
@@ -170,7 +235,9 @@ python -m src.analysis.run_stage1 --snapshot <data> [--lang pl|en|both]   # tran
 ```
 
 Wyniki: `data/processed/survival_*_szczecin_<data>.parquet`, widoki `stage1_*` w
-`data/szczecin.duckdb`, wykresy `outputs/charts/0N_*_<data>_{pl,en}.png`.
+`data/szczecin.duckdb`, wykresy `outputs/charts/0N_*_<data>_{pl,en}.png`. Wykrywanie artefaktów
+(`src/analysis/anomalies.py`): widoki `stage1_anomaly_clusters`, `stage1_anomaly_artefact_spikes`,
+`stage1_anomaly_window_jumps`, `stage1_anomaly_population_hazard`, `stage1_anomaly_ranking_comparison`.
 
 ### Wykresy w dwóch językach
 
