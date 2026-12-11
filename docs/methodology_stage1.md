@@ -105,11 +105,62 @@ Udział firm działających po h latach (pełne kohorty, bez estymacji), kohorty
 - **Konsekwencja dla wyników:** średnia z lat 2012–2025 zaniża S(3)/S(5) dla firm zakładanych dziś.
   W postach podajemy wynik główny, a jako „dzisiejszą” perspektywę — wariant od 2018 / ostatnie kohorty.
 
-### (3) Dział 63 i agenci (kod dodatkowy 66.29.Z)
+### (3) Dział 63 i firmy z kodem dodatkowym 66.29.Z
 
-Najsłabszy dział 63 nie jest artefaktem klucza PKD — ciągnie go w dół 40 wpisów agentów
-(63.99.Z + 66.29.Z, S(5) = 2,5%). Bez nich S(5) = 53,7%. W całej próbie firmy z 66.29.Z: S(5) = 40,4%
+Najsłabszy dział 63 nie jest artefaktem klucza PKD — ciągnie go w dół 40 wpisów z
+szablonu 63.99.Z + 66.29.Z, S(5) = 2,5%). Bez nich S(5) = 53,7%. W całej próbie firmy z 66.29.Z: S(5) = 40,4%
 vs 64,4%. Klasyfikacja zostaje po PKD głównym; szczegóły w `pkd_mapping.md`.
+
+### (4) Wykrywanie artefaktów rejestracji — kryteria ustalone PRZED liczeniem (2026-12-11)
+
+Cel: znaleźć w całej próbie grupy rejestracji, których „przeżywalność” nie mierzy losu firmy, tylko
+z góry ustalony okres działania (jak szablon 66.29 z `pkd_mapping.md`). Kryteria zapisano i
+zacommitowano przed uruchomieniem analizy. Uczciwie: ich kształt podpowiedział przypadek 66.29, który
+był już znany. Progi poniżej nie były potem zmieniane; jeśli zostaną zmienione, zmiana trafi do tej
+sekcji z datą i uzasadnieniem.
+
+**Populacja:** jak w analizie głównej (firmy założone 2012–2025, `SurvivalParams()` domyślne).
+
+**Klastry zestawów kodów.** Zestaw = zbiór wszystkich zadeklarowanych kodów firmy (`pkd_all`, oryginalne
+symbole). Podobieństwo Jaccarda J(A, B) = |A ∩ B| / |A ∪ B|. Klastrowanie zachłanne „lider”: zestawy
+sortowane malejąco wg liczby firm (remisy alfabetycznie). Każdy zestaw trafia do pierwszego lidera z
+J ≥ 0,8, w przeciwnym razie sam zostaje liderem. Bez łańcuchowania: członek musi być podobny do lidera,
+a nie do dowolnego członka. Analizowane klastry: **≥ 15 firm**.
+
+**Miesiąc życia:** k = ⌊dni / 30,4375⌋ + 1, gdzie dni = data zakończenia (lub stan) − data rozpoczęcia.
+Np. zamknięcie po 364 dniach → miesiąc 12. Hazard tablicowy:
+h_k = zamknięcia w miesiącu k / (narażeni na początku k − ½ · ucięci w k). Zakres: k = 1…60.
+
+**Wskaźniki klastra i baza populacyjna** (cała próba):
+
+- **A. Start 1. dnia miesiąca:** udział ≥ 0,6 **i** jednostronny test dwumianowy wobec udziału w
+  populacji p < α.
+- **B. Zamknięte:** wśród firm założonych ≥ 36 miesięcy przed stanem (min. 10 takich firm) udział
+  zamkniętych ≥ 0,9 **i** test dwumianowy wobec populacji (te same kryterium wieku) p < α.
+- **C. Koncentracja rejestracji w czasie:** maksymalny udział startów klastra w dowolnym oknie 24 kolejnych
+  miesięcy kalendarzowych ≥ 0,5 **i** ≥ 3 × udział populacji w tym samym oknie.
+- **D. Skok zamknięć w miesiącu k** (dowolne k = 1…60): oczekiwane e_k = narażeni_k · h_pop,k · RR_−k,
+  gdzie RR_−k = (zamknięcia klastra − c_k) / (oczekiwane klastra − e_pop,k) to ryzyko względne klastra
+  liczone bez miesiąca k. Skok, gdy c_k ≥ 5, c_k / e_k ≥ 3 **i** P(Poisson(e_k) ≥ c_k) < α.
+  Raportowany jest miesiąc z najmniejszym p oraz udział zamknięć klastra przypadający na ten miesiąc.
+
+**Korekta wielokrotnych porównań:** Bonferroni. Dla A i B α = 0,05 / liczba klastrów. Dla D
+α = 0,05 / (liczba klastrów × 60).
+
+**Flaga „artefakt”:** klaster ≥ 15 firm spełniający **D oraz co najmniej jedno z A, B, C**, **albo**
+**A, B i C jednocześnie** (szablon bez jednego okresu, np. rotacja „JDG zamiast etatu”).
+
+**Skoki w 6. i 24. miesiącu wg działów** (osobno, bez klastrów; hipotezy: koniec ulgi na start po 6
+pełnych miesiącach i koniec preferencyjnego ZUS po 24 miesiącach). Dla każdego działu PKD 2025 (główny)
+i okna W ∈ {6–7, 24–25} (dwa miesiące, bo ulga liczy się od pierwszego pełnego miesiąca kalendarzowego) oraz
+dodatkowo {30–31}: preferencyjny ZUS zaczyna się po uldze na start, więc kończy się ok. 30. miesiąca. Hazard w
+oknie porównujemy z hazardem tego samego działu w miesiącach sąsiednich (3 przed i 3 po oknie):
+e_W = narażeni_W · h_sąsiedzi. Skok, gdy zamknięcia w oknie ≥ 10, c_W / e_W ≥ 1,5 **i**
+P(Poisson(e_W) ≥ c_W) < 0,05 / (liczba działów × 3). Tak samo dla całej populacji.
+
+**Porównanie rankingu działów:** S(1/3/5) KM wg działu PKD 2025 (główny), próba pełna vs bez firm z
+klastrów oflagowanych jako artefakt. Raport: ΔS(5) w p.p., zmiana miejsca w rankingu S(5) (tylko działy
+wiarygodne, n ≥ `min_n`). Istotna zmiana: |ΔS(5)| > 2 p.p. lub przesunięcie o ≥ 3 miejsca.
 
 ## Odtworzenie
 
