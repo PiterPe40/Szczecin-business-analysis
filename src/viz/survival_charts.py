@@ -5,6 +5,7 @@ so every orange mark carries a visible direct label). Grey is de-emphasis, never
 """
 from __future__ import annotations
 
+import math
 import re
 import textwrap
 from pathlib import Path
@@ -266,3 +267,68 @@ def hazard_chart(series: dict[str, tuple[pd.DataFrame, str, float]], out_path: P
     fig.savefig(out_path)
     plt.close(fig)
     return out_path
+
+
+def two_panel_histogram(bins: pd.DataFrame, panels: list[tuple[str, str, str]], out_path: Path, title: str,
+                        subtitle: str, source: str, xlabel: str, ylabel: str, vline: tuple[float, str],
+                        decimal_comma: bool = False) -> Path:
+    """Stacked panels with a shared x axis; `bins` long format (group, bin_from, bin_to, share).
+
+    `panels` = (group id, panel title, colour). Each panel has its own y scale (shares within the group);
+    the tallest bar of each panel carries its value.
+    """
+    def pct(v: float, nd: int) -> str:
+        s = f"{v * 100:.{nd}f}%"
+        return s.replace(".", ",") if decimal_comma else s
+
+    fig = plt.figure(figsize=FIGSIZE, dpi=DPI)
+    boxes = [(0.11, 0.475, 0.82, 0.235), (0.11, 0.165, 0.82, 0.235)]
+    x0, x1 = bins["bin_from"].min() - 0.5, bins["bin_to"].max() + 0.5
+    axes = []
+    for (gid, ptitle, color), box in zip(panels, boxes):
+        ax = fig.add_axes(box)
+        b = bins[bins["group"] == gid]
+        width = (b["bin_to"] - b["bin_from"] + 1).to_numpy()
+        ax.bar(b["bin_from"] - 0.5, b["share"], width=width * 0.92, align="edge", color=color, zorder=3)
+        top = float(b["share"].max())
+        ax.set_ylim(0, top * 1.22)
+        nd = 0 if top >= 0.1 else 1 if top >= 0.01 else 2
+        step = _nice_step(top * 1.22)
+        ticks = [i * step for i in range(int(top * 1.22 / step) + 1)]
+        ax.set_yticks(ticks, [pct(t, nd if nd else 0) for t in ticks], fontsize=13)
+        m = b.loc[b["share"].idxmax()]
+        label = pct(m["share"], max(nd, 1))
+        if m["bin_from"] - 0.5 <= vline[0] <= m["bin_to"] + 0.5:  # keep the value clear of the reference line
+            ax.text(vline[0] - 1.2, m["share"] + top * 0.03, label, ha="right", va="bottom", fontsize=15,
+                    fontweight="bold", color=TEXT, zorder=5)
+        else:
+            ax.text((m["bin_from"] + m["bin_to"]) / 2, m["share"] + top * 0.03, label, ha="center", va="bottom",
+                    fontsize=15, fontweight="bold", color=TEXT, zorder=5)
+        ax.axvline(vline[0], color=TEXT, linewidth=1.4, linestyle=(0, (4, 3)), zorder=4)
+        ax.set_xlim(x0, x1)
+        ax.text(0.0, 1.04, ptitle, transform=ax.transAxes, fontsize=16, fontweight="bold", ha="left", va="bottom")
+        _style_axes(ax, "y")
+        axes.append(ax)
+    ax_top, ax_bot = axes
+    ax_top.text(vline[0] + 1.2, ax_top.get_ylim()[1] * 0.97, vline[1], fontsize=14, color=TEXT, va="top", ha="left",
+                fontweight="bold")
+    ax_top.tick_params(labelbottom=False)
+    ticks = list(range(int(math.ceil(x0 / 10) * 10), int(x1) + 1, 10))
+    ax_bot.set_xticks(ticks, [str(t) for t in ticks], fontsize=13)
+    ax_top.set_xticks(ticks)
+    ax_bot.set_xlabel(xlabel, fontsize=15, labelpad=10)
+    fig.text(0.025, 0.44, ylabel, rotation=90, fontsize=15, color=TEXT_2, ha="center", va="center")
+    _frame(fig, title, subtitle, source)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path)
+    plt.close(fig)
+    return out_path
+
+
+def _nice_step(span: float, n: int = 4) -> float:
+    raw = span / n
+    mag = 10 ** math.floor(math.log10(raw))
+    for m in (1, 2, 2.5, 5, 10):
+        if m * mag >= raw:
+            return m * mag
+    return 10 * mag

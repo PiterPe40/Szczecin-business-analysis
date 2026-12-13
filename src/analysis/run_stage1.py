@@ -19,7 +19,7 @@ from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durat
 from src.transform import ceidg_clean
 from src.transform.pkd import PKD2025_DIVISION_NAMES_EN, PKD2025_SECTION_NAMES_EN
 from src.viz import labels
-from src.viz.survival_charts import AQUA, BLUE, MUTED_LINE, ORANGE, hazard_chart, cohort_trend_chart, km_curves_chart, survival_bar_chart
+from src.viz.survival_charts import AQUA, BLUE, MUTED_LINE, ORANGE, hazard_chart, two_panel_histogram, cohort_trend_chart, km_curves_chart, survival_bar_chart
 
 log = logging.getLogger("stage1")
 
@@ -115,6 +115,25 @@ def render_charts(results: dict, snapshot: str, base: SurvivalParams, langs: tup
             bands=[(6, 7, T("c5_band_start"), False), (24, 25, T("c5_band_zus"), True)],
             xlabel=T("c5_xlabel"), ylabel=T("c5_ylabel"), decimal_comma=(lang == "pl"),
         ))
+
+        # 6 — days to closure: the 66.29 template closes on one date, everyone else does not
+        hb = results["sens_template_closure_days_5d"]
+        ctx = hb.groupby("group").first()
+        n_t = int(ctx.loc["template_6629", "group_firms"])
+        written.append(two_panel_histogram(
+            hb,
+            [("template_6629", T("c6_panel_a", n=labels.fmt_int(n_t, lang)), ORANGE),
+             ("other_closed", T("c6_panel_b", n=labels.fmt_int(ctx.loc["other_closed", "group_closures"], lang)),
+              MUTED_LINE)],
+            chart_path("06_days_to_closure_template", snapshot, lang),
+            title=T("c6_title", n=labels.fmt_int(n_t, lang)),
+            subtitle=T("c6_subtitle", lo=int(hb["bin_from"].min()), hi=int(hb["bin_to"].max()), y0=y0, y1=y1),
+            source=T("c6_source", a_lo=labels.fmt_pct(ctx.loc["template_6629", "set_min_share_start_day1"]).rstrip("%"),
+                     a_hi=labels.fmt_pct(ctx.loc["template_6629", "set_max_share_start_day1"]),
+                     b=labels.fmt_pct(ctx.loc["other_closed", "group_share_start_day1"]),
+                     snapshot=labels.fmt_date(snapshot, lang)),
+            xlabel=T("c6_xlabel"), ylabel=T("c6_ylabel"), vline=(365.5, T("c6_vline")), decimal_comma=(lang == "pl"),
+        ))
     return written
 
 
@@ -174,6 +193,8 @@ def run(snapshot: str, area_slug: str = "szczecin", charts: bool = True,
         sensitivity.start_month_distribution(firms, snapshot, base, years=(2016, 2024))], ignore_index=True)
     results["sens_pkd6629_closure_days"] = sensitivity.closure_day_histogram(firms, snapshot, base)
     results["sens_code_set_scan"] = sensitivity.code_set_scan(firms, snapshot, base, min_n=30)
+    results["sens_template_closure_days_5d"] = sensitivity.closure_day_bins(
+        firms, snapshot, base, sensitivity.template_code_sets(results["sens_code_set_scan"]))
 
     # Registration-artefact detection across the sample (criteria pre-registered in methodology_stage1.md (4))
     clusters, spikes, cluster_of = anomalies.cluster_metrics(firms, snapshot, base)

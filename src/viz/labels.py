@@ -230,6 +230,33 @@ TEXT: dict[str, dict[str, str]] = {
     "c4_6831": {"en": "PKD 68.31 real estate agents", "pl": "PKD 68.31 pośrednicy w nieruchomościach"},
     "c4_rest": {"en": "All other businesses", "pl": "Pozostałe firmy"},
     "c4_source_extra": {"en": " Step curves: exact KM estimate.", "pl": " Krzywe schodkowe: dokładny estymator KM."},
+    # chart 6 — days to closure, PKD 66.29 template vs all other closed businesses
+    "c6_title": {
+        "en": "{n} businesses, one deadline: closed on the last day of month 12",
+        "pl": "{n} firmy, jeden termin: zamknięcie z ostatnim dniem 12. miesiąca",
+    },
+    "c6_subtitle": {
+        "en": ("Days from start to closure, 5-day bins ({lo}–{hi} days). Share of all closures in each group; "
+               "each panel has its own scale. Szczecin sole proprietorships started {y0}–{y1}"),
+        "pl": ("Dni od założenia do zamknięcia, przedziały 5-dniowe ({lo}–{hi} dni). Udział wszystkich zamknięć "
+               "w danej grupie; każdy panel ma własną skalę. Jednoosobowe firmy w Szczecinie założone w latach {y0}–{y1}"),
+    },
+    "c6_panel_a": {"en": "(a) PKD 66.29 template: {n} businesses (3 code sets)",
+                   "pl": "(a) Szablon PKD 66.29: {n} firmy (3 zestawy kodów)"},
+    "c6_panel_b": {"en": "(b) All other closed businesses ({n})", "pl": "(b) Pozostałe zamknięte firmy ({n})"},
+    "c6_vline": {"en": "365 days", "pl": "365 dni"},
+    "c6_xlabel": {"en": "Days from start to closure", "pl": "Dni od założenia do zamknięcia"},
+    "c6_ylabel": {"en": "Share of the group's closures", "pl": "Udział zamknięć w grupie"},
+    "c6_source": {
+        "en": ("Started on the 1st of a month: {a_lo}–{a_hi} in the three template code sets vs {b} of all other "
+               "businesses. Template = code sets declaring PKD 66.29 with at least half of their closures in months 11–13 "
+               "(66.29 + 73.20 + 74.90 with 63.99 / 66.19 / 82.19). Source: CEIDG (dane.biznes.gov.pl), sole "
+               "proprietorships registered in Szczecin, snapshot {snapshot}; days = closure date − start date."),
+        "pl": ("Start 1. dnia miesiąca: {a_lo}–{a_hi} w trzech zestawach szablonu vs {b} w pozostałych firmach. "
+               "Szablon = zestawy kodów z PKD 66.29, w których co najmniej połowa zamknięć przypada na 11.–13. miesiąc "
+               "(66.29 + 73.20 + 74.90 oraz 63.99 / 66.19 / 82.19). Źródło: CEIDG (dane.biznes.gov.pl), jednoosobowe "
+               "działalności zarejestrowane w Szczecinie, stan na {snapshot}; dni = data zakończenia − data rozpoczęcia."),
+    },
     # chart 5 — closure risk by month in business (end of preferential ZUS)
     "c5_title": {
         "en": "After 2 years in business, the risk of closing jumps by {r}",

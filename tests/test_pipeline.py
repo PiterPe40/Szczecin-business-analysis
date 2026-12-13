@@ -426,3 +426,21 @@ def test_cluster_metrics_flags_template_and_ranking():
     art = cid.isin(cl.loc[cl.artefact, "cluster_id"])
     r = anomalies.ranking_comparison(df, SNAP, art, SurvivalParams(min_n=1), ap).set_index("group")
     assert r.loc["ALL", "n_removed"] == 20 and r.loc["ALL", "delta_pp"] > 0
+
+
+def test_template_closure_day_bins():
+    from src.analysis import sensitivity
+
+    recs = [firm(i, "2016-03-01", "2017-02-28", "WYKRESLONY") for i in range(4)]   # 364 days
+    recs += [firm(i, "2016-03-15", "2017-04-20", "WYKRESLONY") for i in range(4, 6)]  # 401 days
+    recs += [firm(i, "2016-03-15") for i in range(6, 8)]
+    df = api_df(recs)
+    df["pkd_all"] = [["6629Z", "7320Z", "7490Z"] if k < 4 else list(a) for k, a in enumerate(df["pkd_all"])]
+    scan = pd.DataFrame({"code_set": ["6629Z+7320Z+7490Z", "6622Z+6629Z"], "has_6629": [True, True],
+                         "closures_share_months_11_13": [1.0, 0.1]})
+    sets = sensitivity.template_code_sets(scan)
+    assert sets == ["6629Z+7320Z+7490Z"]
+    b = sensitivity.closure_day_bins(df, SNAP, SurvivalParams(min_n=1), sets).set_index(["group", "bin_from"])
+    assert b.loc[("template_6629", 361), "share"] == 1.0
+    assert b.loc[("other_closed", 401), "closures"] == 2 and b.loc[("other_closed", 401), "share"] == 1.0
+    assert b.loc[("template_6629", 361), "set_min_share_start_day1"] == 1.0

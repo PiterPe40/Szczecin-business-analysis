@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import numpy as np
 import pandas as pd
 
 from src.analysis.survival import SurvivalParams, cohort_survival, prepare_durations, survival_table
@@ -347,3 +348,43 @@ def code_set_scan(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, min_
             "has_6629": "6629Z" in cs.split("+"),
         })
     return pd.DataFrame(rows).sort_values("drop_9m_13m_pp", ascending=False, ignore_index=True)
+
+
+def template_code_sets(scan: pd.DataFrame, min_window_share: float = 0.5) -> list[str]:
+    """Code sets from `code_set_scan` that form the 66.29 template: declare 66.29 and have at least
+    `min_window_share` of their closures in months 11–13 (three sets in the 2026-12-07 snapshot)."""
+    t = scan[scan["has_6629"] & (scan["closures_share_months_11_13"] >= min_window_share)]
+    return t["code_set"].tolist()
+
+
+def closure_day_bins(firms: pd.DataFrame, snapshot: str, base: SurvivalParams, code_sets: list[str],
+                     days: tuple[int, int] = (330, 420), width: int = 5) -> pd.DataFrame:
+    """Closures by days from start to end, in `width`-day bins (lo, lo + width], template vs all other closures.
+
+    `share` = closures in the bin / all closures of the group (any duration), so panels compare shapes.
+    Also returns per-group context: firms, closures, share started on the 1st of a month.
+    """
+    d = prepare_durations(firms, snapshot, base)
+    cs = d["pkd_all"].map(lambda a: "+".join(sorted(a)) if a is not None else "")
+    is_t = cs.isin(code_sets)
+    lo, hi = days
+    edges = list(range(lo, hi + 1, width))
+    parts = []
+    for name, mask in (("template_6629", is_t), ("other_closed", ~is_t)):
+        g = d[mask]
+        closed = g[g["event"] == 1]
+        n_days = (closed["end_date"] - closed["start_date"]).dt.days
+        cnt = pd.cut(n_days, edges, right=True).value_counts(sort=False)
+        t = pd.DataFrame({"bin_from": [i.left + 1 for i in cnt.index], "bin_to": [i.right for i in cnt.index],
+                          "closures": cnt.to_numpy()})
+        t["share"] = t["closures"] / max(len(closed), 1)
+        t.insert(0, "group", name)
+        t["group_firms"] = len(g)
+        t["group_closures"] = len(closed)
+        t["group_share_start_day1"] = float((g["start_date"].dt.day == 1).mean())
+        t["set_min_share_start_day1"] = float(g.groupby(cs[mask])["start_date"].apply(lambda s: (s.dt.day == 1).mean()).min()) \
+            if name == "template_6629" else np.nan
+        t["set_max_share_start_day1"] = float(g.groupby(cs[mask])["start_date"].apply(lambda s: (s.dt.day == 1).mean()).max()) \
+            if name == "template_6629" else np.nan
+        parts.append(t)
+    return pd.concat(parts, ignore_index=True)
